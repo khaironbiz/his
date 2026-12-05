@@ -1,0 +1,34 @@
+# 01 — Schema `master` (21 Tabel: 4 Global + 17 Tenant-Scoped)
+
+**External FKs:** None (schema fondasi yang direferensikan oleh seluruh schema lain).
+
+## 1. Tabel Global (4 Tabel — Tanpa `tenant_id`, Extend `BaseGlobalModel`, Excluded from RLS)
+
+| Tabel | Kolom Kunci, Constraint & Indeks | Fungsi |
+| :--- | :--- | :--- |
+| `master.tenants` | `id UUID PK`, `code`, `name`, `subdomain`, `db_status`, `timezone`, `satusehat_org_id`, `bpjs_ppk_code`, `settings JSONB`, `is_active` | Registrasi RS (tenant) |
+| `master.code_systems` | `id UUID PK`, `code`, `uri`, `name` | Katalog standar global (ICD-10, ICD-11, ICD-9-CM, SNOMED CT, LOINC, KFA/ATC, UCUM) |
+| `master.terminology_concepts` | `id UUID PK`, `code_system_id FK -> master.code_systems`, `code`, `display`, `definition`, `parent_code`, `attributes JSONB`; **Index:** `pg_trgm` GIN pada `display` | Kamus konsep terminologi global (*autocomplete*) |
+| `master.permissions` | `id UUID PK`, `name` (`module.resource.action`) | Daftar hak akses granular sistem |
+
+## 2. Tabel Tenant-Scoped (17 Tabel — Wajib `tenant_id FK -> master.tenants`, Extend `BaseTenantModel`, RLS Active)
+
+| Tabel | Kolom Kunci, Constraint & Indeks | Fungsi |
+| :--- | :--- | :--- |
+| `master.roles` | `id UUID PK`, `tenant_id`, `name`, `code` | Peran pengguna per RS (30–50+ role: Dokter, Perawat, Apoteker, Kasir, Akuntansi, Admin, dll.) |
+| `master.role_permissions` | `id UUID PK`, `tenant_id`, `role_id FK -> master.roles`, `permission_id FK -> master.permissions` | Pemetaan peran ke permissions global |
+| `master.users` | `id UUID PK`, `tenant_id`, `email`, `username`, `pin_hash` (Argon2id/Bcrypt), `totp_secret_encrypted`, `totp_confirmed_at`, `recovery_codes_encrypted`, `failed_login_attempts`, `locked_until`; **`UNIQUE (tenant_id, email)`**, **`UNIQUE (tenant_id, username)`** | Akun pengguna RS (Auth: Username + PIN + Google Authenticator TOTP) |
+| `master.user_roles` | `id UUID PK`, `tenant_id`, `user_id FK -> master.users`, `role_id FK -> master.roles` | Penugasan multi-peran ke pengguna |
+| `master.professions` | `id UUID PK`, `tenant_id`, `code`, `name` | Master profesi klinis (Dokter Umum/Spesialis, Perawat, Bidan, Apoteker, Nutrisionis, Fisioterapis) |
+| `master.organizations` | `id UUID PK`, `tenant_id`, `parent_id FK -> master.organizations`, `code`, `type_code` (`prov\|dept\|team\|govt\|ins\|edu\|other`), `name`, `alias`, `fhir_id`, `phone`, `email`, `website`, `address_line`, `province_code`..`postal_code`, `fhir_payload JSONB`, `is_active` | Hierarki organisasi / instalasi RS standar HL7 FHIR R4 Organization |
+| `master.locations` | `id UUID PK`, `tenant_id`, `parent_id FK -> master.locations`, `organization_id FK`, `code`, `name`, `description`, `physical_type` (`si\|bu\|lvl\|wa\|ro\|bd\|area`), `mode` (`instance\|kind`), `fhir_status` (`active\|suspended\|inactive`), `operational_status` (`U\|O\|H\|C\|K\|I`), `status` (`available\|occupied\|cleaning\|maintenance`), `longitude`, `latitude`, `altitude`, `phone`, `email`, `fhir_id`, `fhir_payload JSONB` | Hierarki lokasi & bed management standar HL7 FHIR R4 Location |
+| `master.healthcare_services` | `id UUID PK`, `tenant_id`, `organization_id FK`, `code`, `name` | Poliklinik & layanan medis (IGD, RJ, RI, ICU, IBS, Hemodialisa) |
+| `master.healthcare_service_locations` | `id UUID PK`, `tenant_id`, `healthcare_service_id FK`, `location_id FK` | Relasi layanan medis ke lokasi fisik |
+| `master.practitioners` | `id UUID PK`, `tenant_id`, `user_id FK`, `profession_id FK`, `str_number`, `sip_number`, `ihs_practitioner_id`, `specialty` | Data tenaga kesehatan |
+| `master.practitioner_roles` | `id UUID PK`, `tenant_id`, `practitioner_id FK`, `organization_id FK`, `healthcare_service_id FK` | Peran praktisi di unit/poliklinik + jadwal dasar |
+| `master.schedules` | `id UUID PK`, `tenant_id`, `practitioner_role_id FK`, `location_id FK` | Jadwal praktik dokter & ketersediaan resource |
+| `master.schedule_slots` | `id UUID PK`, `tenant_id`, `schedule_id FK`, `start_at`, `end_at`, `status` | Slot waktu janji temu (*appointment slots*) |
+| `master.payers` | `id UUID PK`, `tenant_id`, `code`, `name`, `type` | Master penjamin (Umum/Pribadi, BPJS Kesehatan, Asuransi Swasta, Perusahaan) |
+| `master.payer_plans` | `id UUID PK`, `tenant_id`, `payer_id FK -> master.payers`, `class_name`, `coverage_rules` | Kelas manfaat / skema pertanggungan penjamin |
+| `master.document_sequences` | `id UUID PK`, `tenant_id`, `doc_type`, `year`, `month`, `prefix`, `last_number` | Generator nomor dokumen per tenant/tahun/bulan (RM, SEP, Resep, Invoice, Jurnal, PO) |
+| `master.tenant_settings` | `id UUID PK`, `tenant_id`, `key`, `value JSONB` | Konfigurasi operasional RS (kop surat, kebijakan farmasi, parameter akuntansi default) |

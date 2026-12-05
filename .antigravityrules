@@ -1,0 +1,48 @@
+# Laravel HIS + RME + ERP — Global AI Agent Rules
+
+## 1. Stack & Modular Monolith Architecture
+- **Stack:** PHP 8.3+, Laravel 11/12, FrankenPHP, PostgreSQL 16 (7 Schemas + Multi-Tenant RLS), Redis 7.
+- **Frontend:** Blade + Tailwind CSS + Alpine.js (compiled via Vite, inline SVG icons). Shared layouts/components in `resources/views/{layouts,components/ui}/`.
+- **UI/UX Standard:** Neo-Medical Minimalism — Light & Dark mode, semantic clinical safety colors (Rose=High-Alert/Allergy, Amber=LASA/Warn, Emerald=Verified, Sky/Cyan=Primary), `tabular-nums` for MRN/doses/money, responsive (Desktop split-view, Tablet `44x44px` touch targets, Mobile stacked), `Ctrl+K` Command Palette, Slide-over Drawers, zero heavy JS/CSS bloat. See `docs/architecture/05_ui_ux_design_system.md`.
+- **Structure:** `app/Shared/` (Shared Kernel) + 11 isolated modules in `app/Modules/{Master,IAM,Patient,Clinical,Nursing,Diagnostics,Pharmacy,Billing,Accounting,Procurement,Audit}/`.
+- **Module Internal Layout:** `Contracts/`, `Domain/{Enums,Events,DTOs}/`, `Http/{Controllers/<Role>,Requests,Resources}/`, `Listeners/`, `Models/`, `Repositories/`, `Resources/views/<role>/`, `Services/`, `Routes/{web,api}.php`.
+- **No Cross-Module Model Mutation:** Module A MUST NOT directly `create/update/delete` Module B's Eloquent Models. Use `Contracts/` for sync reads and `Domain/Events/` + `Listeners/` for side effects (auto-billing, COGS journal, notifications, provenance).
+- **Thin Controllers, Fat Services:** Controllers validate via `FormRequest`, pass `readonly DTO` to `Service`, and return `View`/`RedirectResponse` (Web/Blade) or `JsonResource` (AJAX/API).
+- **Role-Separated Controllers, Views & Routes:** Group controllers & Blade views by role (`Admin`, `Dokter`, `Perawat`, `Apoteker`, `Kasir`, `Akuntansi`) with module view namespace (`<module>::<role>.<view>`). Prefix every route name with `<role>.<module>.<action>`.
+
+## 2. Database & PostgreSQL 16 Rules (103 Tables / 7 Schemas)
+- **Explicit Schema Prefix (Mandatory):** Keep `search_path => 'public'` in `config/database.php` (Laravel system tables only). Always prefix business tables with `master.`, `clinical.`, `pharmacy.`, `billing.`, `accounting.`, `procurement.`, or `audit.` in Migrations, Models (`$table`), and Pivots. In FormRequest `Rule::unique()` / `Rule::exists()`, pass the Eloquent Model class (`Rule::unique(Organization::class, 'code')`) so Laravel does not treat the PostgreSQL schema prefix as a DB connection name.
+- **Primary Keys:** UUID (`gen_random_uuid()`).
+- **4 Global Tables (no `tenant_id`, extend `BaseGlobalModel`, excluded from RLS):**
+  `master.tenants`, `master.code_systems`, `master.terminology_concepts`, `master.permissions`.
+- **99 Tenant-Scoped Tables (extend `BaseTenantModel` + `BelongsToTenant`):**
+  - Must have `tenant_id UUID NOT NULL REFERENCES master.tenants(id)`.
+  - Local document numbers require composite unique: `UNIQUE (tenant_id, mrn|invoice_number|account_code|sku|po_number|journal_number|email|username)`.
+  - Operational indexes must place `tenant_id` as the leading column.
+  - Partitioned tables: `clinical.observations` (RANGE `effective_at`), `audit.provenances` (RANGE `recorded_at`).
+- **Migration Order:** Follow the 10-phase migration sequence (Fase 0–10) to avoid cross-schema FK errors.
+
+## 3. Multi-Tenancy, RLS & ACID Integrity
+- **Defense in Depth:** Enforce `BelongsToTenant` Global Scope + PostgreSQL `ENABLE` & `FORCE ROW LEVEL SECURITY` (`app.current_tenant_id`).
+- **Non-Superuser App Role:** Always connect via `his_app_user` (`NOSUPERUSER NOCREATEDB NOCREATEROLE`) from dev to prod so RLS is never bypassed.
+- **FrankenPHP / Octane Worker Safety:** Apply `SetTenantContext` on both `web` and `api` middleware groups. `SetTenantContext` and every queued Job (`public string $tenantId`) MUST call `set_config('app.current_tenant_id', $tenantId, false)` and reset it to `''` (plus `app()->forgetInstance('current_tenant_id')`) inside a `finally` block.
+- **Authentication (Mandatory):** Login requires `username` (per `tenant_id`) + hashed `PIN` (`pin_hash`, Argon2id/Bcrypt) + 6-digit **Google Authenticator TOTP** (RFC 6238, `totp_secret_encrypted`). Enforce Redis OTP anti-replay (60s TTL), strict brute-force rate-limit/lockout, and log all auth events to `audit.audit_events`.
+- **Audit Append-Only:** Schema `audit.*` grants only `SELECT, INSERT` to `his_app_user` (never `UPDATE`/`DELETE`). Record clinical mutations via `RecordProvenance`.
+- **ACID Critical Flows:** Wrap FEFO stock deduction (`procurement.fn_deduct_stock_fefo` with `FOR UPDATE`), pharmacy dispense (incl. high-alert double check), auto-billing (`billing.charge_items`), and COGS journal (`accounting.journal_entries`/`journal_lines`) in `DB::transaction()`.
+- **Journal Balance:** Enforced by Deferred Constraint Trigger `trg_validate_journal_lines_balance` (`SUM(debit) = SUM(credit)` & `> 0` on `posted` journals).
+
+## 4. Infrastructure & Security Constraints
+- **PgBouncer:** MUST run in `pool_mode = session` with `server_reset_query = DISCARD ALL` and `scram-sha-256`.
+- **Network & Storage:** Never expose PostgreSQL (`5432`), PgBouncer (`6432`), or Redis (`6379`) publicly (`his_internal` only). Offload DICOM/PDF/claims to S3 (`FILESYSTEM_DISK=s3`).
+- **Backups & Redis:** `pgBackRest` PITR (`archive_timeout = 300`, `aes-256-cbc` encrypted to S3); Redis `appendonly yes` + `maxmemory-policy noeviction`.
+- **Windows/WSL2 Dev:** Keep repo inside WSL2 Linux filesystem (`~/projects/his-laravel`), never `/mnt/c/...`.
+
+## 5. Agent Workflow & Verification
+- Follow **Plan -> Execute -> Verify** per sprint; wait for Implementation Plan approval before coding a new sprint.
+- **Documentation Sync (Mandatory):** For EVERY new feature or schema/config change, MUST update the relevant modular doc in `docs/` (`architecture/`, `database/`, `infrastructure/`) or create a new compact feature doc in `docs/features/` (max ~3–5 KB) before finishing.
+- Always write **Pest Feature Tests** verifying Multi-Tenant RLS isolation (Tenant A vs Tenant B), ACID rollback, and role authorization.
+- **Modular Docs Reference:** Read only the needed file:
+  - Architecture: `docs/architecture/00_overview_dan_stack.md` .. `05_ui_ux_design_system.md`
+  - Database: `docs/database/00_index_dan_konvensi.md` .. `08_rls_dan_query_laporan.md`
+  - Infrastructure: `docs/infrastructure/00_topologi_dan_spec.md` .. `04_security_dan_monitoring.md`
+  - Features: `docs/features/00_index_fitur.md`
