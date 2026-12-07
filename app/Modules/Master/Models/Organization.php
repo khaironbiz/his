@@ -44,4 +44,12 @@ class Organization extends BaseTenantModel
     {
         return $this->hasMany(self::class, 'parent_id');
     }
+
+    /**
+     * @return HasMany<HealthcareService, $this>
+     */
+    public function healthcareServices(): HasMany
+    {
+        return $this->hasMany(HealthcareService::class, 'organization_id');
+    }
 }

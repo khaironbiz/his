@@ -1,19 +1,20 @@
-# 03 — Schema `pharmacy` (14 Tabel — Tenant-Scoped, RLS Active)
+# 03 — Schema `pharmacy` (15 Tabel — Tenant-Scoped, RLS Active)
 
 **External FKs:**
-- `tenant_id -> master.tenants(id)` (semua 14 tabel)
+- `tenant_id -> master.tenants(id)` (semua 15 tabel)
 - `master.terminology_concepts` (KFA / SNOMED CT / ATC)
 - `master.practitioners`, `master.users`
 - `clinical.patients`, `clinical.encounters`, `clinical.allergy_intolerances` (sumber CDS)
 - `procurement.inventory_items`, `procurement.stock_batches`, `procurement.warehouses` (FEFO deduction)
 
-## Skema Ringkas (14 Tabel — Medication Safety)
+## Skema Ringkas (15 Tabel — Medication Safety & KFA Kemenkes)
 
 | Tabel | Kolom Kunci, Constraint & Catatan Teknis | Fungsi |
 | :--- | :--- | :--- |
-| `pharmacy.medications` | `id UUID PK`, `tenant_id`, `inventory_item_id FK -> procurement.inventory_items`, `kfa_code`, `snomed_code`, `atc_code`, `is_high_alert BOOL`, `is_lasa BOOL`, `is_narcotic BOOL`, `is_psychotropic BOOL` | Master obat RS |
-| `pharmacy.medication_requests` | `id UUID PK`, `tenant_id`, `encounter_id FK -> clinical.encounters`, `prescriber_id FK -> master.practitioners`, `prescription_number`, `status`, `priority` | Header resep elektronik dari dokter |
-| `pharmacy.medication_request_items` | `id UUID PK`, `tenant_id`, `medication_request_id FK`, `medication_id FK`, `is_compound BOOL`, `dose`, `route`, `frequency`, `duration`, `instructions`, `is_high_alert BOOL`, `stopped_by FK -> master.users`, `stopped_at`, `stop_reason` | Detail item resep (tunggal/racikan) + penghentian obat permanen (*stop obat*) |
+| `pharmacy.medications` | `id UUID PK`, `tenant_id`, `inventory_item_id FK -> procurement.inventory_items`, `manufacturer_id FK -> procurement.manufacturers`, `name`, `substance_code` *(legacy/@deprecated — SSoT di `medication_ingredients`)*, `kfa_code`, `kfa_type` (`poa`/`pov`/`bza`), `kfa_pov_code`, `kfa_display`, `snomed_code`, `atc_code`, `dosage_form` *(legacy/@deprecated — SSoT di `kfa_dosage_form_code`)*, `kfa_dosage_form_code` (`BSxxx`), `kfa_dosage_form_name`, `nie_bpom`, `manufacturer_name` *(cached display)*, `is_generic BOOL`, `is_high_alert BOOL`, `is_lasa BOOL`, `is_narcotic BOOL`, `is_psychotropic BOOL`, `drug_class` (`CHECK` BPOM: `BEBAS`/`BEBAS_TERBATAS`/`KERAS`/`PSIKOTROPIKA`/`NARKOTIKA`/`OOT`/`OBAT_TRADISIONAL`/`SUPLEMEN`), `is_fornas BOOL`, `is_formularium_rs BOOL`, `default_route_snomed` (SNOMED-CT), `is_active BOOL`; `TIMESTAMPTZ NOT NULL DEFAULT NOW()` + trigger `trg_set_updated_at`; index `idx_medications_tenant_inv_item`, `idx_medications_tenant_drug_class`, `idx_medications_tenant_kfa`, `idx_medications_tenant_kfa_pov` | Master obat RS berstandar KFA Kemenkes, BPOM, JKN/BPJS & SATUSEHAT |
+| `pharmacy.medication_ingredients` | `id UUID PK`, `tenant_id`, `medication_id FK -> pharmacy.medications`, `bza_concept_id FK -> master.terminology_concepts` (KFA BZA), `kfa_substance_code`, `substance_code` (CDS/DDI), `substance_name`, `is_active BOOL`, `strength_numerator_value`, `strength_numerator_uom` (UCUM), `strength_denominator_value`, `strength_denominator_uom`, `sort_order`; `TIMESTAMPTZ NOT NULL DEFAULT NOW()` + trigger `trg_set_updated_at` | Kandungan multi-zat aktif per obat mereferensikan Master Global KFA BZA & FHIR `Medication.ingredient` |
+| `pharmacy.medication_requests` | `id UUID PK`, `tenant_id`, `encounter_id FK -> clinical.encounters`, `prescriber_id FK -> master.practitioners`, `prescription_number`, `status`, `priority`, `category` (`inpatient`/`outpatient`/`community`/`discharge`) | Header resep elektronik dari dokter |
+| `pharmacy.medication_request_items` | `id UUID PK`, `tenant_id`, `medication_request_id FK`, `medication_id FK`, `compound_name`, `compound_code`, `is_compound BOOL`, `medication_type` (`NC`/`SD`/`EP`), `qty`, `dosage_form`, `dose`, `route`, `frequency`, `timing_when`, `until_finished BOOL`, `duration`, `instructions`, `dispense_interval_days`, `repeats_allowed`, `validity_start`, `validity_end`, `is_high_alert BOOL`, `stopped_by FK -> master.users`, `stopped_at`, `stop_reason` | Detail item resep (tunggal/racikan standar SATUSEHAT) + penghentian obat permanen (*stop obat*) |
 | `pharmacy.medication_request_ingredients` | `id UUID PK`, `tenant_id`, `medication_request_item_id FK`, `medication_id FK`, `qty`, `uom` | Komposisi bahan penyusun resep **racikan** (*compounding*) |
 | `pharmacy.prescription_reviews` | `id UUID PK`, `tenant_id`, `medication_request_item_id FK`, `reviewer_id FK -> master.practitioners`, `admin_ok`, `pharmaceutical_ok`, `clinical_ok`, `notes` | **Telaah resep per-item** oleh apoteker (administratif, farmasetis, klinis/interaksi/alergi) |
 | `pharmacy.prescription_clarifications` | `id UUID PK`, `tenant_id`, `medication_request_item_id FK`, `pharmacist_id FK`, `doctor_id FK`, `proposed_change`, `status` (pending/approved/rejected), `responded_at` | Alur **klarifikasi & substitusi obat** Apoteker <-> Dokter (audit timestamp) |

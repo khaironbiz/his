@@ -25,6 +25,23 @@ enum FhirOrderableDrugForm: string
 
     public const SYSTEM = 'http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm';
 
+    public const KEMKES_FORM_SYSTEM = 'http://terminology.kemkes.go.id/CodeSystem/medication-form';
+
+    public function kemkesFormCode(): string
+    {
+        return match ($this) {
+            self::TAB => 'BS066',
+            self::CAP => 'BS019',
+            self::BTL => 'BS055',
+            self::AMP, self::VIAL, self::INJ => 'BS016',
+            self::SACH, self::POWD => 'BS047',
+            self::CREAM => 'BS030',
+            self::OINT => 'BS042',
+            self::DROP => 'BS023',
+            self::SUPP => 'BS062',
+        };
+    }
+
     public function labelId(): string
     {
         return match ($this) {

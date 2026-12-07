@@ -111,7 +111,16 @@
                     @forelse ($locations as $loc)
                         <tr>
                             <td class="py-3 pr-4">
-                                <p class="font-medium text-slate-900 dark:text-white">{{ $loc->name }}</p>
+                                <p class="font-medium text-slate-900 dark:text-white">
+                                    <a href="{{ route('admin.master.locations.show', $loc) }}" class="hover:text-sky-600 dark:hover:text-cyan-400">
+                                        {{ $loc->name }}
+                                    </a>
+                                    @if (($loc->children_count ?? 0) > 0)
+                                        <span class="ml-1.5 inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                            {{ $loc->children_count }} child
+                                        </span>
+                                    @endif
+                                </p>
                                 <p class="font-mono text-xs text-sky-600 dark:text-cyan-400">{{ $loc->code }}</p>
                             </td>
                             <td class="px-4 py-3">
@@ -120,7 +129,12 @@
                             <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                                 <p class="font-medium text-slate-800 dark:text-slate-200">{{ $loc->organization?->name ?? '-' }}</p>
                                 @if ($loc->parent)
-                                    <p class="text-[11px] text-slate-400">partOf: {{ $loc->parent->code }} — {{ $loc->parent->name }}</p>
+                                    <p class="text-[11px] text-slate-400">
+                                        partOf:
+                                        <a href="{{ route('admin.master.locations.show', $loc->parent) }}" class="hover:text-sky-600 hover:underline dark:hover:text-cyan-400">
+                                            {{ $loc->parent->code }} — {{ $loc->parent->name }}
+                                        </a>
+                                    </p>
                                 @endif
                             </td>
                             <td class="px-4 py-3">
@@ -141,6 +155,12 @@
                             </td>
                             <td class="py-3 pl-4 text-right">
                                 <div class="inline-flex items-center gap-1.5">
+                                    <a
+                                        href="{{ route('admin.master.locations.show', $loc) }}"
+                                        class="rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500/10"
+                                    >
+                                        Detail
+                                    </a>
                                     <button
                                         type="button"
                                         @click="openEdit(@js($loc), '{{ route('admin.master.locations.update', $loc) }}')"

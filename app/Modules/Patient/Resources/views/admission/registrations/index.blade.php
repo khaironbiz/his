@@ -34,7 +34,8 @@
                         <th class="px-4 py-3">Pasien &amp; Ibu Kandung</th>
                         <th class="px-4 py-3">TTL / JK</th>
                         <th class="px-4 py-3">Status &amp; Identitas</th>
-                        <th class="py-3 pl-4">Kontak</th>
+                        <th class="px-4 py-3">Kontak</th>
+                        <th class="py-3 pl-4 text-right">Aksi Admisi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200/70 dark:divide-slate-800">
@@ -71,13 +72,23 @@
                                     @endforeach
                                 </div>
                             </td>
-                            <td class="py-3 pl-4 font-mono text-xs text-slate-600 dark:text-slate-400">
+                            <td class="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-400">
                                 {{ $patient->mobile_phone ?: ($patient->contacts->first()?->phone ?? '-') }}
+                            </td>
+                            <td class="py-3 pl-4 text-right">
+                                <div class="flex justify-end gap-1.5">
+                                    <a href="{{ route('admission.clinical.encounters.index', ['patient_id' => $patient->id]) }}" class="rounded-lg border border-sky-300 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50 dark:border-cyan-500/40 dark:text-cyan-300 dark:hover:bg-cyan-500/10">
+                                        + Kunjungan
+                                    </a>
+                                    <a href="{{ route('admission.clinical.appointments.index', ['patient_id' => $patient->id]) }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                                        Booking Slot
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-6 text-center text-xs text-slate-500">Belum ada pasien terdaftar.</td>
+                            <td colspan="6" class="py-6 text-center text-xs text-slate-500">Belum ada pasien terdaftar.</td>
                         </tr>
                     @endforelse
                 </tbody>

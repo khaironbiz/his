@@ -20,6 +20,24 @@ enum FhirMedicationRoute: string
     case RECTAL = 'PR';
     case SUBLINGUAL = 'SL';
 
+    public const ATC_SYSTEM = 'http://www.whocc.no/atc';
+
+    public function atcDisplay(): string
+    {
+        return match ($this) {
+            self::ORAL => 'Oral',
+            self::INTRAVENOUS => 'Intravenous',
+            self::INTRAMUSCULAR => 'Intramuscular',
+            self::SUBCUTANEOUS => 'Subcutaneous',
+            self::TOPICAL => 'Topical',
+            self::INHALATION => 'Inhalation',
+            self::OPHTHALMIC => 'Ophthalmic',
+            self::OTIC => 'Otic',
+            self::RECTAL => 'Rectal',
+            self::SUBLINGUAL => 'Sublingual',
+        };
+    }
+
     public function snomedCode(): string
     {
         return match ($this) {

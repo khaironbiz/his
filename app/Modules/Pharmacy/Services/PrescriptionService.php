@@ -34,7 +34,7 @@ final class PrescriptionService
     public function listForEncounter(string $encounterId): Collection
     {
         return MedicationRequest::query()
-            ->with(['items.medication', 'items.ingredients.medication'])
+            ->with(['prescriber', 'items.medication', 'items.ingredients.medication'])
             ->where('encounter_id', $encounterId)
             ->latest()
             ->get();
@@ -55,15 +55,24 @@ final class PrescriptionService
         $pattern = '%'.mb_strtolower($trimmed).'%';
 
         return Medication::query()
+            ->where('is_active', true)
             ->where(static function ($query) use ($pattern): void {
                 $query->whereRaw('LOWER(name) LIKE ?', [$pattern])
                     ->orWhereRaw('LOWER(COALESCE(substance_code, \'\')) LIKE ?', [$pattern])
-                    ->orWhereRaw('LOWER(COALESCE(kfa_code, \'\')) LIKE ?', [$pattern]);
+                    ->orWhereRaw('LOWER(COALESCE(kfa_code, \'\')) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(COALESCE(kfa_pov_code, \'\')) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(COALESCE(kfa_display, \'\')) LIKE ?', [$pattern])
+                    ->orWhereHas('activeIngredients', static function ($sub) use ($pattern): void {
+                        $sub->whereRaw('LOWER(substance_name) LIKE ?', [$pattern])
+                            ->orWhereRaw('LOWER(COALESCE(kfa_substance_code, \'\')) LIKE ?', [$pattern])
+                            ->orWhereRaw('LOWER(COALESCE(substance_code, \'\')) LIKE ?', [$pattern]);
+                    });
             })
             ->orderBy('name')
             ->limit($limit)
             ->get([
-                'id', 'name', 'substance_code', 'kfa_code', 'dosage_form',
+                'id', 'name', 'substance_code', 'kfa_code', 'kfa_type', 'kfa_pov_code',
+                'dosage_form', 'kfa_dosage_form_code',
                 'is_high_alert', 'is_lasa', 'is_narcotic', 'is_psychotropic',
             ]);
     }
@@ -75,13 +84,22 @@ final class PrescriptionService
      *     medication_id?: ?string,
      *     is_compound?: bool,
      *     compound_name?: ?string,
+     *     compound_code?: ?string,
+     *     medication_type?: ?string,
      *     qty: float|int,
+     *     dosage_form?: ?string,
      *     dose?: ?string,
      *     route?: ?string,
      *     frequency?: ?string,
+     *     timing_when?: ?string,
+     *     until_finished?: bool,
      *     duration?: ?string,
      *     instructions?: ?string,
-     *     ingredients?: array<int, array{medication_id: string, qty: float|int, uom?: string}>
+     *     dispense_interval_days?: ?int,
+     *     repeats_allowed?: ?int,
+     *     validity_start?: ?string,
+     *     validity_end?: ?string,
+     *     ingredients?: array<int, array{medication_id: string, qty: float|int, uom?: ?string}>
      * }>  $items
      *
      * @throws ValidationException
@@ -93,6 +111,7 @@ final class PrescriptionService
         array $items,
         string $priority = 'routine',
         bool $overrideAllergy = false,
+        ?string $category = null,
     ): MedicationRequest {
         $medIds = [];
         foreach ($items as $item) {
@@ -104,11 +123,19 @@ final class PrescriptionService
             }
         }
 
-        $medications = Medication::query()->whereIn('id', array_unique($medIds))->get()->keyBy('id');
+        $medications = Medication::query()
+            ->with('activeIngredients')
+            ->whereIn('id', array_unique($medIds))
+            ->get()
+            ->keyBy('id');
 
         // Clinical Decision Support (CDS): check patient active allergies via cross-module Contract
         if (! $overrideAllergy) {
-            $substanceCodes = $medications->pluck('substance_code')->filter()->values()->all();
+            $substanceCodes = $medications
+                ->flatMap(static fn (Medication $med): array => $med->allSubstanceCodes())
+                ->unique()
+                ->values()
+                ->all();
             $conflicts = $this->allergyChecker->findMatchingActiveAllergies($patientId, $substanceCodes);
 
             if ($conflicts !== []) {
@@ -122,7 +149,7 @@ final class PrescriptionService
             }
         }
 
-        return DB::transaction(function () use ($encounterId, $prescriberId, $items, $priority, $medications): MedicationRequest {
+        return DB::transaction(function () use ($encounterId, $prescriberId, $items, $priority, $category, $medications): MedicationRequest {
             /** @var MedicationRequest $request */
             $request = MedicationRequest::query()->create([
                 'encounter_id' => $encounterId,
@@ -130,6 +157,7 @@ final class PrescriptionService
                 'prescription_number' => 'RX-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
                 'status' => 'send',
                 'priority' => $priority,
+                'category' => $category,
             ]);
 
             foreach ($items as $itemData) {
@@ -143,19 +171,31 @@ final class PrescriptionService
                     }
                 }
 
+                $medicationType = ! empty($itemData['medication_type'])
+                    ? strtoupper((string) $itemData['medication_type'])
+                    : ($isCompound ? 'SD' : 'NC');
+
                 /** @var MedicationRequestItem $reqItem */
                 $reqItem = MedicationRequestItem::query()->create([
                     'medication_request_id' => $request->id,
                     'medication_id' => $primaryMed?->id,
                     'compound_name' => $itemData['compound_name'] ?? null,
+                    'compound_code' => ! empty($itemData['compound_code']) ? trim((string) $itemData['compound_code']) : null,
                     'is_compound' => $isCompound,
+                    'medication_type' => $medicationType,
                     'qty' => (float) $itemData['qty'],
                     'dosage_form' => $itemData['dosage_form'] ?? $primaryMed?->dosage_form,
                     'dose' => $itemData['dose'] ?? null,
                     'route' => $itemData['route'] ?? null,
                     'frequency' => $itemData['frequency'] ?? null,
+                    'timing_when' => ! empty($itemData['timing_when']) ? strtoupper((string) $itemData['timing_when']) : null,
+                    'until_finished' => (bool) ($itemData['until_finished'] ?? false),
                     'duration' => $itemData['duration'] ?? null,
                     'instructions' => $itemData['instructions'] ?? null,
+                    'dispense_interval_days' => max(1, (int) ($itemData['dispense_interval_days'] ?? 1)),
+                    'repeats_allowed' => max(0, (int) ($itemData['repeats_allowed'] ?? 0)),
+                    'validity_start' => ! empty($itemData['validity_start']) ? $itemData['validity_start'] : null,
+                    'validity_end' => ! empty($itemData['validity_end']) ? $itemData['validity_end'] : null,
                     'is_high_alert' => $isHighAlert,
                 ]);
 
@@ -165,7 +205,7 @@ final class PrescriptionService
                             'medication_request_item_id' => $reqItem->id,
                             'medication_id' => $ing['medication_id'],
                             'qty' => (float) $ing['qty'],
-                            'uom' => $ing['uom'] ?? 'mg',
+                            'uom' => ! empty($ing['uom']) ? trim((string) $ing['uom']) : 'mg',
                         ]);
                     }
                 }

@@ -55,7 +55,7 @@ final class LoginController extends Controller
         $this->licenseService->assertLicenseNotExpiredForLogin();
 
         $validated = $request->validate([
-            'role' => ['required', 'in:admin,admission,dokter,perawat,apoteker,kasir,akuntansi'],
+            'role' => ['required', 'in:admin,admission,dokter,perawat,apoteker,gudang_farmasi,pengadaan,gudang_umum,gudang_gizi,kasir,akuntansi'],
         ]);
 
         /** @var User|null $user */
@@ -87,6 +87,18 @@ final class LoginController extends Controller
         }
         if ($user->hasRole('apoteker')) {
             return route('apoteker.pharmacy.queue.index');
+        }
+        if ($user->hasRole('gudang_farmasi')) {
+            return route('gudang_farmasi.procurement.stock.index');
+        }
+        if ($user->hasRole('pengadaan')) {
+            return route('pengadaan.procurement.orders.index');
+        }
+        if ($user->hasRole('gudang_umum')) {
+            return route('gudang_umum.procurement.dashboard');
+        }
+        if ($user->hasRole('gudang_gizi')) {
+            return route('gudang_gizi.procurement.dashboard');
         }
         if ($user->hasRole('kasir')) {
             return route('kasir.billing.invoices.index');

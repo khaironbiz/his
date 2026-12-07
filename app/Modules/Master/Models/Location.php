@@ -7,7 +7,9 @@ namespace App\Modules\Master\Models;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
 use App\Shared\Models\BaseTenantModel;
+use App\Shared\Support\SchemaTable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Location extends BaseTenantModel
@@ -54,5 +56,18 @@ class Location extends BaseTenantModel
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id');
+    }
+
+    /**
+     * @return BelongsToMany<HealthcareService, $this>
+     */
+    public function healthcareServices(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            HealthcareService::class,
+            SchemaTable::name('master.healthcare_service_locations'),
+            'location_id',
+            'healthcare_service_id',
+        )->withTimestamps();
     }
 }

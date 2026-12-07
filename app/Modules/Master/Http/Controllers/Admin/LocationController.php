@@ -30,6 +30,7 @@ final class LocationController extends Controller
 
         $locations = Location::query()
             ->with(['organization', 'parent'])
+            ->withCount('children')
             ->when($typeFilter !== '', static fn ($q) => $q->where('physical_type', $typeFilter))
             ->when($orgFilter !== '', static fn ($q) => $q->where('organization_id', $orgFilter))
             ->orderBy('code')
@@ -46,6 +47,50 @@ final class LocationController extends Controller
         ]);
     }
 
+    public function show(Location $location): View
+    {
+        $location->load([
+            'organization',
+            'parent',
+            'children' => static fn ($query) => $query
+                ->with([
+                    'organization',
+                    'children' => static fn ($sub) => $sub->withCount('children')->orderBy('code'),
+                ])
+                ->withCount('children')
+                ->orderBy('code'),
+        ]);
+
+        // Build breadcrumb ancestry (root -> ... -> parent)
+        $ancestors = collect();
+        $cursor = $location->parent;
+        $visited = [$location->id];
+        while ($cursor !== null && ! in_array($cursor->id, $visited, true)) {
+            $visited[] = $cursor->id;
+            $ancestors->prepend($cursor);
+            $cursor = $cursor->parent()->first();
+        }
+
+        $suggestedChildType = match ($location->physical_type) {
+            FhirLocationPhysicalType::SI => FhirLocationPhysicalType::BU,
+            FhirLocationPhysicalType::BU => FhirLocationPhysicalType::LVL,
+            FhirLocationPhysicalType::LVL => FhirLocationPhysicalType::WA,
+            FhirLocationPhysicalType::WA => FhirLocationPhysicalType::RO,
+            FhirLocationPhysicalType::RO, FhirLocationPhysicalType::BD => FhirLocationPhysicalType::BD,
+            FhirLocationPhysicalType::AREA => FhirLocationPhysicalType::RO,
+        };
+
+        return view('master::admin.locations.show', [
+            'location' => $location,
+            'ancestors' => $ancestors,
+            'allLocations' => Location::query()->orderBy('code')->get(['id', 'code', 'name', 'physical_type']),
+            'organizations' => Organization::query()->orderBy('name')->get(['id', 'code', 'name']),
+            'physicalTypes' => FhirLocationPhysicalType::cases(),
+            'operationalStatuses' => FhirLocationOperationalStatus::cases(),
+            'suggestedChildType' => $suggestedChildType,
+        ]);
+    }
+
     public function store(StoreLocationRequest $request): RedirectResponse
     {
         $location = $this->locationService->create(
@@ -53,9 +98,10 @@ final class LocationController extends Controller
             actorUserId: $request->user()?->id,
         );
 
-        return redirect()
-            ->route('admin.master.locations.index')
-            ->with('status', sprintf('Lokasi FHIR %s (%s) berhasil dibuat.', $location->name, $location->code));
+        return $this->redirectAfterSave(
+            $request->input('return_to'),
+            sprintf('Lokasi FHIR %s (%s) berhasil dibuat.', $location->name, $location->code),
+        );
     }
 
     public function update(StoreLocationRequest $request, Location $location): RedirectResponse
@@ -66,9 +112,10 @@ final class LocationController extends Controller
             actorUserId: $request->user()?->id,
         );
 
-        return redirect()
-            ->route('admin.master.locations.index')
-            ->with('status', sprintf('Lokasi FHIR %s (%s) berhasil diperbarui.', $updated->name, $updated->code));
+        return $this->redirectAfterSave(
+            $request->input('return_to'),
+            sprintf('Lokasi FHIR %s (%s) berhasil diperbarui.', $updated->name, $updated->code),
+        );
     }
 
     public function updateStatus(Request $request, Location $location): RedirectResponse
@@ -80,9 +127,21 @@ final class LocationController extends Controller
         $status = FhirLocationOperationalStatus::from((string) $validated['operational_status']);
         $this->locationService->updateOperationalStatus($location, $status, actorUserId: $request->user()?->id);
 
+        return $this->redirectAfterSave(
+            $request->input('return_to'),
+            sprintf('Status lokasi %s diperbarui menjadi %s.', $location->name, $status->labelId()),
+        );
+    }
+
+    private function redirectAfterSave(mixed $returnTo, string $message): RedirectResponse
+    {
+        if (is_string($returnTo) && str_starts_with($returnTo, '/admin/master/locations')) {
+            return redirect()->to($returnTo)->with('status', $message);
+        }
+
         return redirect()
             ->route('admin.master.locations.index')
-            ->with('status', sprintf('Status lokasi %s diperbarui menjadi %s.', $location->name, $status->labelId()));
+            ->with('status', $message);
     }
 
     public function fhirJson(Location $location): JsonResponse

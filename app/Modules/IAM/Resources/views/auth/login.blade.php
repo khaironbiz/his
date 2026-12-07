@@ -135,6 +135,10 @@
                         ['code' => 'dokter', 'label' => 'Dokter (CPPT SOAP)', 'color' => 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500/10'],
                         ['code' => 'perawat', 'label' => 'Perawat (Observasi)', 'color' => 'border-teal-300 text-teal-700 hover:bg-teal-50 dark:border-teal-500/40 dark:text-teal-300 dark:hover:bg-teal-500/10'],
                         ['code' => 'apoteker', 'label' => 'Apoteker (Farmasi)', 'color' => 'border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10'],
+                        ['code' => 'gudang_farmasi', 'label' => 'Gudang Farmasi', 'color' => 'border-cyan-300 text-cyan-700 hover:bg-cyan-50 dark:border-cyan-500/40 dark:text-cyan-300 dark:hover:bg-cyan-500/10'],
+                        ['code' => 'pengadaan', 'label' => 'Pengadaan (PO/SP)', 'color' => 'border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-500/40 dark:text-violet-300 dark:hover:bg-violet-500/10'],
+                        ['code' => 'gudang_umum', 'label' => 'Gudang Umum', 'color' => 'border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800'],
+                        ['code' => 'gudang_gizi', 'label' => 'Gudang Gizi', 'color' => 'border-lime-300 text-lime-700 hover:bg-lime-50 dark:border-lime-500/40 dark:text-lime-300 dark:hover:bg-lime-500/10'],
                         ['code' => 'kasir', 'label' => 'Kasir (Billing)', 'color' => 'border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/10'],
                         ['code' => 'akuntansi', 'label' => 'Akuntansi (ERP)', 'color' => 'border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300 dark:hover:bg-indigo-500/10'],
                     ];

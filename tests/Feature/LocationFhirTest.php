@@ -150,6 +150,133 @@ it('allows admin to manage full HL7 FHIR Location hierarchy (Building -> Level -
         ->assertSessionHasErrors('parent_id');
 });
 
+it('shows location detail with child locations and supports editing, creating child, and updating status from detail page', function (): void {
+    $tenant = Tenant::query()->create(['code' => 'RS-LOC-DTL', 'name' => 'RS Detail Lokasi', 'subdomain' => 'loc-dtl', 'is_active' => true]);
+    $admin = setupClinicalActor($tenant, 'admin', 'admin.loc.dtl');
+
+    $org = TenantContext::run($tenant->id, fn (): Organization => Organization::query()->create([
+        'code' => 'RI-DTL',
+        'type_code' => 'dept',
+        'name' => 'Instalasi Rawat Inap',
+        'is_active' => true,
+    ]));
+
+    $building = TenantContext::run($tenant->id, fn (): Location => Location::query()->create([
+        'organization_id' => $org->id,
+        'code' => 'GD-UTAMA',
+        'name' => 'Gedung Utama',
+        'physical_type' => 'bu',
+        'operational_status' => 'U',
+        'status' => 'available',
+        'fhir_status' => 'active',
+        'mode' => 'instance',
+    ]));
+
+    $level = TenantContext::run($tenant->id, fn (): Location => Location::query()->create([
+        'parent_id' => $building->id,
+        'organization_id' => $org->id,
+        'code' => 'GD-L1',
+        'name' => 'Lantai 1',
+        'physical_type' => 'lvl',
+        'operational_status' => 'U',
+        'status' => 'available',
+        'fhir_status' => 'active',
+        'mode' => 'instance',
+    ]));
+
+    $ward = TenantContext::run($tenant->id, fn (): Location => Location::query()->create([
+        'parent_id' => $level->id,
+        'organization_id' => $org->id,
+        'code' => 'WD-MAWAR',
+        'name' => 'Bangsal Mawar',
+        'physical_type' => 'wa',
+        'operational_status' => 'U',
+        'status' => 'available',
+        'fhir_status' => 'active',
+        'mode' => 'instance',
+    ]));
+
+    // 1. Index shows Detail link for building
+    $this->actingAs($admin)
+        ->withHeader('X-Tenant-Code', $tenant->code)
+        ->get(route('admin.master.locations.index'))
+        ->assertOk()
+        ->assertSee(route('admin.master.locations.show', $building))
+        ->assertSee('Detail');
+
+    // 2. Detail page displays building, child level, and nested grandchild ward
+    $detailPath = route('admin.master.locations.show', $building, false);
+    $this->actingAs($admin)
+        ->withHeader('X-Tenant-Code', $tenant->code)
+        ->get(route('admin.master.locations.show', $building))
+        ->assertOk()
+        ->assertSee('Gedung Utama')
+        ->assertSee('GD-UTAMA')
+        ->assertSee('Lantai 1')
+        ->assertSee('GD-L1')
+        ->assertSee('Bangsal Mawar')
+        ->assertSee('Edit');
+
+    // 3. Edit location directly from detail page and return to detail page
+    $this->actingAs($admin)
+        ->withHeader('X-Tenant-Code', $tenant->code)
+        ->put(route('admin.master.locations.update', $building), [
+            'return_to' => $detailPath,
+            'organization_id' => $org->id,
+            'code' => 'GD-UTAMA',
+            'name' => 'Gedung Utama Terpadu',
+            'physical_type' => 'bu',
+            'operational_status' => 'U',
+            'fhir_status' => 'active',
+            'description' => 'Gedung perawatan utama',
+        ])
+        ->assertRedirect($detailPath);
+
+    TenantContext::run($tenant->id, function () use ($building): void {
+        $fresh = $building->fresh();
+        expect($fresh->name)->toBe('Gedung Utama Terpadu')
+            ->and($fresh->description)->toBe('Gedung perawatan utama');
+    });
+
+    // 4. Create a new child location from detail page and return to detail page
+    $this->actingAs($admin)
+        ->withHeader('X-Tenant-Code', $tenant->code)
+        ->post(route('admin.master.locations.store'), [
+            'return_to' => $detailPath,
+            'parent_id' => $building->id,
+            'code' => 'GD-L2',
+            'name' => 'Lantai 2',
+            'physical_type' => 'lvl',
+        ])
+        ->assertRedirect($detailPath);
+
+    $level2 = TenantContext::run($tenant->id, fn () => Location::query()->where('code', 'GD-L2')->firstOrFail());
+    expect($level2->parent_id)->toBe($building->id)
+        ->and($level2->organization_id)->toBe($org->id);
+
+    // 5. Update operational status of child from detail page and return to detail page
+    $this->actingAs($admin)
+        ->withHeader('X-Tenant-Code', $tenant->code)
+        ->patch(route('admin.master.locations.update-status', $level2), [
+            'return_to' => $detailPath,
+            'operational_status' => 'H',
+        ])
+        ->assertRedirect($detailPath);
+
+    TenantContext::run($tenant->id, function () use ($level2): void {
+        expect($level2->fresh()->status)->toBe('cleaning');
+    });
+
+    // 6. Multi-tenant RLS isolation: Tenant B admin cannot view Tenant A location detail
+    $tenantB = Tenant::query()->create(['code' => 'RS-LOC-B', 'name' => 'RS Lain', 'subdomain' => 'loc-b', 'is_active' => true]);
+    $adminB = setupClinicalActor($tenantB, 'admin', 'admin.loc.b');
+
+    $this->actingAs($adminB)
+        ->withHeader('X-Tenant-Code', $tenantB->code)
+        ->get(route('admin.master.locations.show', $building))
+        ->assertNotFound();
+});
+
 it('forbids non-admin roles from managing FHIR locations', function (string $roleCode): void {
     $tenant = Tenant::query()->create([
         'code' => 'RS-NOLOC-'.strtoupper($roleCode),
@@ -159,9 +286,24 @@ it('forbids non-admin roles from managing FHIR locations', function (string $rol
     ]);
     $actor = setupClinicalActor($tenant, $roleCode, 'u.loc.'.$roleCode);
 
+    $location = TenantContext::run($tenant->id, fn (): Location => Location::query()->create([
+        'code' => 'GD-FORB',
+        'name' => 'Gedung Terbatas',
+        'physical_type' => 'bu',
+        'operational_status' => 'U',
+        'status' => 'available',
+        'fhir_status' => 'active',
+        'mode' => 'instance',
+    ]));
+
     $this->actingAs($actor)
         ->withHeader('X-Tenant-Code', $tenant->code)
         ->get(route('admin.master.locations.index'))
+        ->assertForbidden();
+
+    $this->actingAs($actor)
+        ->withHeader('X-Tenant-Code', $tenant->code)
+        ->get(route('admin.master.locations.show', $location))
         ->assertForbidden();
 
     $this->actingAs($actor)

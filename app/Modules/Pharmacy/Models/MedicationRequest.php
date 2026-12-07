@@ -18,7 +18,7 @@ class MedicationRequest extends BaseTenantModel
     protected $table = 'pharmacy.medication_requests';
 
     protected $fillable = [
-        'tenant_id', 'encounter_id', 'prescriber_id', 'prescription_number', 'status', 'priority',
+        'tenant_id', 'encounter_id', 'prescriber_id', 'prescription_number', 'status', 'priority', 'category',
     ];
 
     /**

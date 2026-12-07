@@ -1,27 +1,32 @@
-# 06 — Schema `procurement` (13 Tabel — Tenant-Scoped, RLS Active)
+# 06 — Schema `procurement` (18 Tabel — Tenant-Scoped, RLS Active)
 
 **External FKs:**
-- `tenant_id -> master.tenants(id)` (semua 13 tabel)
+- `tenant_id -> master.tenants(id)` (semua 18 tabel)
 - `master.users`, `master.organizations` (unit pemohon PR)
 - Direferensikan oleh: `pharmacy.medications` (`inventory_items`), `pharmacy.medication_dispenses` (`warehouses`), `pharmacy.medication_dispense_items` & `medication_return_items` (`stock_batches`), `accounting.accounts_payable` (`vendors`, `goods_receipts`)
 
-## 1. Skema Ringkas (13 Tabel — semua punya `id UUID PK`, `tenant_id`)
+## 1. Skema Ringkas (18 Tabel — semua punya `id UUID PK`, `tenant_id`)
 
 | Tabel | Kolom Kunci & Constraint | Fungsi |
 | :--- | :--- | :--- |
-| `procurement.vendors` | `code`, `name`, `type` (PBF/Alkes/Umum), `npwp` | Master PBF & pemasok |
-| `procurement.item_categories` | `code`, `name` | Kategori barang (Obat Generik/Paten, BHP, Reagen, ATK) |
-| `procurement.inventory_items` | `item_category_id FK`, `sku`, `name`, `base_uom`, `min_stock`, `reorder_point`, `avg_cost`; **`UNIQUE (tenant_id, sku)`** | Katalog barang & satuan terkecil |
-| `procurement.item_uoms` | `inventory_item_id FK`, `uom_name`, `conversion_factor` | Konversi satuan (Box -> Strip -> Tablet) |
+| `procurement.vendors` | `code`, `name`, `type` (`pbf`/`alkes`/`general`), `npwp`, `nib`, `pbf_license_number`, `pbf_license_expired_at`, `cdob_certificate_number`, `cdob_expired_at`, `pharmacist_name`, `pharmacist_sipa`, `address`, `city`, `province`, `phone`, `email`, `contact_person_name`, `contact_person_phone`, `payment_term_days`, `bank_*`, `is_active`; **`UNIQUE (tenant_id, code)`** | Master PBF & pemasok beserta legalitas CDOB/BPOM & termin pembayaran (TOP) |
+| `procurement.vendor_manufacturers` | `vendor_id FK -> procurement.vendors`, `manufacturer_id FK -> procurement.manufacturers`, `distribution_type` (`principal`/`authorized`/`sub_distributor`), `appointment_letter_number`, `valid_from`, `valid_until`, `default_discount_pct`, `lead_time_days`, `is_primary`, `is_active`; **`UNIQUE (tenant_id, vendor_id, manufacturer_id)`**, RLS Active | Pivot Many-to-Many: setiap Pemasok (PBF) menjadi distributor beberapa Manufacturer (basis validasi Hard Block PO) |
+| `procurement.manufacturers` | `code`, `name`, `type` (`pharma`/`alkes`/`both`), `satusehat_org_id`, `country_code` (ISO-2), `country`, `bpom_code`, `address`, `phone`, `email`, `is_active`; **`UNIQUE (tenant_id, code)`** | Master produsen / industri farmasi & prinsipal alkes/BMHP (dikelola Gudang Farmasi, referensi FHIR `Medication.manufacturer`) |
+| `procurement.item_categories` | `code`, `name`, `warehouse_scope` (`pharmacy`/`general`/`nutrition`), `sku_prefix`, `description`, `is_active`; **`UNIQUE (tenant_id, code)`** | Kategori barang lintas gudang & prefix Auto-Generate SKU (`<PREFIX>-00001`) |
+| `procurement.inventory_items` | `item_category_id FK`, `manufacturer_id FK -> procurement.manufacturers`, `supply_type` (`obat`/`alkes_habis_pakai`/`bmhp`/`umum`/`gizi`), `warehouse_scope` (`pharmacy`/`general`/`nutrition`), `sku`, `kfa_code`, `name`, `base_uom`, `storage_condition`, `description`, `min_stock`, `reorder_point`, `avg_cost`; **`UNIQUE (tenant_id, sku)`**, `idx_inventory_items_tenant_supply_active`, `TIMESTAMPTZ NOT NULL DEFAULT NOW()` + trigger `trg_set_updated_at` | Katalog Master SKU lintas gudang (Farmasi, Umum, Gizi) & satuan terkecil |
+| `procurement.inventory_item_barcodes` | `inventory_item_id FK -> procurement.inventory_items ON DELETE CASCADE`, `barcode_value`, `barcode_type` (`EAN13`/`GS1_GTIN`/`CODE128`/`INTERNAL`), `pack_uom`, `conversion_factor NUMERIC(10,2) CHECK (> 0)`, `is_active`; **`UNIQUE (tenant_id, barcode_value)`**, `idx_item_barcodes_tenant_item`, `TIMESTAMPTZ NOT NULL DEFAULT NOW()` + trigger `trg_set_updated_at` | Multi-barcode kemasan (EAN-13, 2D Barcode BPOM GS1 DataMatrix GTIN, Code 128, Internal) & faktor konversi ke `base_uom` |
+| `procurement.item_uoms` | `inventory_item_id FK`, `uom_name`, `conversion_factor`, `is_purchase_uom`, `is_dispense_uom`, `is_active`; **`UNIQUE (tenant_id, inventory_item_id, uom_name)`** | Multi-UOM konversi satuan kemasan (Box -> Strip -> Tablet, Karung -> Kg -> Gram) |
 | `procurement.warehouses` | `code`, `name`, `type` (Gudang Pusat, Depo IGD/RJ/RI, Umum) | Master gudang & depo |
 | `procurement.stock_batches` | `warehouse_id FK`, `inventory_item_id FK`, `batch_number`, `expired_date`, `qty_on_hand NUMERIC(14,4)`, `unit_cost NUMERIC(18,4)` | Stok per batch/lot & ED — basis **FEFO** |
 | `procurement.stock_movements` | `warehouse_id FK`, `inventory_item_id FK`, `stock_batch_id FK`, `movement_type` (`OUT_DISPENSE`, dll.), `qty_change`, `unit_cost`, `reference_type`, `reference_id`, `created_by`, `created_at` | Kartu stok (*immutable ledger*) audit & HPP/COGS |
-| `procurement.purchase_requisitions` | `organization_id FK`, `pr_number`, `status`, `requested_by` | Permintaan pembelian (PR) unit kerja |
-| `procurement.purchase_orders` | `vendor_id FK`, `po_number`, `status`, `total_amount`; **`UNIQUE (tenant_id, po_number)`** | Pesanan pembelian (PO) ke vendor |
-| `procurement.purchase_order_items` | `purchase_order_id FK`, `inventory_item_id FK`, `qty`, `unit_price`, `discount`, `tax_ppn` | Detail barang, harga, diskon, & PPN PO |
+| `procurement.purchase_requisitions` | `organization_id`, `warehouse_id FK`, `pr_number`, `supply_scope`, `status`, `priority` (`normal`/`urgent`/`cito`), `needed_by_date`, `requested_by`, `approved_by`, `approved_at`, `rejected_reason`; **`UNIQUE (tenant_id, pr_number)`** | Header Permintaan Pembelian (PR) dari Gudang Farmasi ke Unit Pengadaan |
+| `procurement.purchase_requisition_items` | `purchase_requisition_id FK`, `inventory_item_id FK`, `preferred_vendor_id FK`, `qty_requested`, `qty_approved`, `uom`, `notes`; RLS Active | Detail item usulan pembelian (PR) |
+| `procurement.purchase_orders` | `vendor_id FK`, `purchase_requisition_id FK`, `warehouse_id FK`, `po_number`, `order_type` (`regular`/`oot`/`precursor`/`psychotropic`/`narcotic`), `order_date`, `expected_delivery_date`, `status`, `total_amount`, `payment_term_days`, `created_by`, `approved_by`, `approved_at`; **`UNIQUE (tenant_id, po_number)`** | Pesanan Pembelian (PO / Surat Pesanan BPOM) — eksklusif role `pengadaan` |
+| `procurement.purchase_order_items` | `purchase_order_id FK`, `inventory_item_id FK`, `qty`, `qty_received`, `unit_price`, `discount`, `tax_ppn` | Detail barang, progres penerimaan parsial (`qty_received`), harga, diskon, & PPN PO |
 | `procurement.goods_receipts` | `purchase_order_id FK`, `vendor_id FK`, `warehouse_id FK`, `grn_number`, `vendor_invoice_number` | Penerimaan barang (GRN) — memicu AP & jurnal persediaan |
 | `procurement.goods_receipt_items` | `goods_receipt_id FK`, `inventory_item_id FK`, `batch_number`, `expired_date`, `qty_received`, `unit_cost` | Detail penerimaan per batch & ED |
-| `procurement.stock_opnames` | `warehouse_id FK`, `opname_date`, `status`, `adjustment_notes` | Stok opname berkala & penyesuaian selisih |
+| `procurement.stock_opnames` | `warehouse_id FK`, `opname_number`, `ba_number` (**`UNIQUE (tenant_id, ba_number)`**), `ba_title`, `opname_date`, `status` (`draft`/`finalized`), `conducted_by`, `witness_1_name`, `witness_2_name`, `supervisor_name`, `finalized_by`, `finalized_at`, `adjustment_notes` | Header Stok Opname & **Berita Acara Stock Opname** resmi |
+| `procurement.stock_opname_items` | `stock_opname_id FK`, `inventory_item_id FK`, `stock_batch_id FK`, `batch_number`, `expired_date`, `system_qty`, `physical_qty`, `variance_qty`, `unit_cost`, `variance_value`, `notes` | Detail perbandingan stok sistem vs fisik per batch pada Berita Acara Stock Opname |
 
 ## 2. PL/pgSQL Pemotongan Stok FEFO (`procurement.fn_deduct_stock_fefo`)
 Menggunakan `FOR UPDATE` berurutan `expired_date ASC NULLS LAST, created_at ASC` untuk mencegah *race condition* & stok negatif:

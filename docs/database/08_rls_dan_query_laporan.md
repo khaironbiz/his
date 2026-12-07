@@ -1,6 +1,6 @@
 # 08 — Skrip Aktivasi RLS (Fase 10) & Query Laporan Keuangan
 
-**External FKs / Cross-Schema:** RLS berlaku pada 99 tabel tenant-scoped di 7 schemas (kecuali 4 tabel global). Query laporan mengakses `accounting.*`, `master.payers`, dan `procurement.vendors`.
+**External FKs / Cross-Schema:** RLS berlaku pada seluruh tabel tenant-scoped di 7 schemas (kecuali 4 tabel global), termasuk tabel tambahan pasca-Fase 10 (`pharmacy.medication_ingredients`, `procurement.stock_opname_items`, `procurement.manufacturers`, dan `procurement.inventory_item_barcodes`). Trigger auto-update `updated_at` (`public.fn_set_updated_at`) juga terpasang pada tabel inti farmasi & inventori. Query laporan mengakses `accounting.*`, `master.payers`, dan `procurement.vendors`.
 
 ## 1. Skrip PL/pgSQL Aktivasi RLS (Idempoten — Fase 10)
 ```sql

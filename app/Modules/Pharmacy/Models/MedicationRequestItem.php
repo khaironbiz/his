@@ -16,17 +16,24 @@ class MedicationRequestItem extends BaseTenantModel
     protected $table = 'pharmacy.medication_request_items';
 
     protected $fillable = [
-        'tenant_id', 'medication_request_id', 'medication_id', 'compound_name',
-        'is_compound', 'qty', 'dosage_form', 'dose', 'route', 'frequency', 'duration',
-        'instructions', 'is_high_alert', 'stopped_by', 'stopped_at', 'stop_reason',
+        'tenant_id', 'medication_request_id', 'medication_id', 'compound_name', 'compound_code',
+        'is_compound', 'medication_type', 'qty', 'dosage_form', 'dose', 'route', 'frequency',
+        'timing_when', 'until_finished', 'duration', 'instructions', 'dispense_interval_days',
+        'repeats_allowed', 'validity_start', 'validity_end', 'is_high_alert',
+        'stopped_by', 'stopped_at', 'stop_reason',
     ];
 
     protected function casts(): array
     {
         return [
             'is_compound' => 'boolean',
+            'until_finished' => 'boolean',
             'is_high_alert' => 'boolean',
             'qty' => 'float',
+            'dispense_interval_days' => 'integer',
+            'repeats_allowed' => 'integer',
+            'validity_start' => 'datetime',
+            'validity_end' => 'datetime',
             'stopped_at' => 'datetime',
         ];
     }

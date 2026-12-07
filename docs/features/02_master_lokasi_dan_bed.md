@@ -27,10 +27,11 @@ Memungkinkan Admin RS mengelola seluruh hierarki fisik lokasi rumah sakit di dal
 | `fhir_payload` | `JSONB NULL` | Resource JSON HL7 FHIR R4 `Location` lengkap |
 
 ## 3. Routes & Otorisasi (`middleware(['auth', 'role:admin'])`)
-- `GET /admin/master/locations` (`admin.master.locations.index`) — Daftar hierarki lokasi dengan filter tipe (`bu`, `lvl`, `wa`, `ro`, `bd`) & organisasi.
-- `POST /admin/master/locations` (`admin.master.locations.store`) — Tambah lokasi baru + generate `fhir_payload` + audit `master.location.created`.
-- `PUT /admin/master/locations/{location}` (`admin.master.locations.update`) — Edit lokasi + proteksi anti-siklus `parent_id` + regenerasi `fhir_payload` + audit `master.location.updated`.
-- `PATCH /admin/master/locations/{location}/status` (`admin.master.locations.update-status`) — Ubah status operasional bed/kamar (`U/O/H/C/K/I`) + update `fhir_payload` + audit `master.location.status_updated`.
+- `GET /admin/master/locations` (`admin.master.locations.index`) — Daftar hierarki lokasi dengan filter tipe (`bu`, `lvl`, `wa`, `ro`, `bd`), organisasi, jumlah child, serta tombol **Detail**, **Edit**, dan **FHIR JSON**.
+- `GET /admin/master/locations/{location}` (`admin.master.locations.show`) — Halaman detail lokasi lengkap dengan breadcrumb hierarki (`partOf`), daftar child location (termasuk nested child), ubah status operasional langsung, tambah sub-lokasi, dan edit lokasi maupun child location.
+- `POST /admin/master/locations` (`admin.master.locations.store`) — Tambah lokasi baru + generate `fhir_payload` + audit `master.location.created`. Mendukung `return_to` kembali ke halaman detail.
+- `PUT /admin/master/locations/{location}` (`admin.master.locations.update`) — Edit lokasi + proteksi anti-siklus `parent_id` + regenerasi `fhir_payload` + audit `master.location.updated`. Mendukung `return_to` kembali ke halaman detail.
+- `PATCH /admin/master/locations/{location}/status` (`admin.master.locations.update-status`) — Ubah status operasional bed/kamar (`U/O/H/C/K/I`) + update `fhir_payload` + audit `master.location.status_updated`. Mendukung `return_to` kembali ke halaman detail.
 - `GET /admin/master/locations/{location}/fhir` (`admin.master.locations.fhir`) — Endpoint JSON `application/fhir+json`.
 
 ## 4. Kriteria Verifikasi (Pest)

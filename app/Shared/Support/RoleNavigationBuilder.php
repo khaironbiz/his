@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Shared\Support;
 
 use App\Modules\IAM\Models\User;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Single source of truth for role-filtered sidebar navigation.
@@ -63,38 +62,41 @@ final class RoleNavigationBuilder
                         'active' => request()->routeIs('admission.patient.*'),
                         'badge' => 'RME',
                     ],
+                    [
+                        'label' => 'Antrean & Booking Slot',
+                        'url' => route('admission.clinical.appointments.index'),
+                        'active' => request()->routeIs('admission.clinical.appointments.*'),
+                        'badge' => 'SLOT',
+                    ],
+                    [
+                        'label' => 'Manajemen Kunjungan',
+                        'url' => route('admission.clinical.encounters.index'),
+                        'active' => request()->routeIs('admission.clinical.encounters.*'),
+                        'badge' => 'ENC',
+                    ],
                 ],
             ];
         }
 
         // 2. Klinis & RME (`dokter`, `perawat`)
         if ($user->hasRole(['dokter', 'perawat'])) {
-            $demoEncounterId = DB::table(SchemaTable::name('clinical.encounters'))
-                ->where('tenant_id', TenantContext::id())
-                ->value('id');
-
-            $clinicalItems = [];
-            if ($demoEncounterId) {
-                $clinicalItems[] = [
-                    'label' => 'CPPT SOAP & Alergi',
-                    'url' => route('dokter.clinical.encounters.show', $demoEncounterId),
-                    'active' => request()->routeIs('dokter.clinical.*'),
-                    'badge' => 'SOAP',
-                ];
-                $clinicalItems[] = [
-                    'label' => 'Catatan Observasi',
-                    'url' => route('perawat.clinical.observations.index', $demoEncounterId),
-                    'active' => request()->routeIs('perawat.clinical.*'),
-                    'badge' => 'LOINC',
-                ];
-            }
-
-            if ($clinicalItems !== []) {
-                $sections[] = [
-                    'group' => 'Rekam Medis (RME)',
-                    'items' => $clinicalItems,
-                ];
-            }
+            $sections[] = [
+                'group' => 'Rekam Medis (RME)',
+                'items' => [
+                    [
+                        'label' => 'CPPT SOAP & Alergi',
+                        'url' => route('dokter.clinical.encounters.index'),
+                        'active' => request()->routeIs('dokter.clinical.*'),
+                        'badge' => 'SOAP',
+                    ],
+                    [
+                        'label' => 'Catatan Observasi',
+                        'url' => route('perawat.clinical.encounters.index'),
+                        'active' => request()->routeIs('perawat.clinical.*'),
+                        'badge' => 'LOINC',
+                    ],
+                ],
+            ];
         }
 
         // 3. Farmasi (`apoteker`)
@@ -107,6 +109,156 @@ final class RoleNavigationBuilder
                         'url' => route('apoteker.pharmacy.queue.index'),
                         'active' => request()->routeIs('apoteker.pharmacy.*'),
                         'badge' => 'FEFO',
+                    ],
+                    [
+                        'label' => 'Master Zat Aktif (BZA)',
+                        'url' => route('master.kfa_substances.index'),
+                        'active' => request()->routeIs('master.kfa_substances.*'),
+                        'badge' => 'KFA',
+                    ],
+                ],
+            ];
+        }
+
+        // 3b. Gudang Farmasi (`gudang_farmasi`)
+        if ($user->hasRole('gudang_farmasi')) {
+            $sections[] = [
+                'group' => 'Gudang Farmasi',
+                'items' => [
+                    [
+                        'label' => 'Stok Perbekalan Farmasi',
+                        'url' => route('gudang_farmasi.procurement.stock.index'),
+                        'active' => request()->routeIs('gudang_farmasi.procurement.stock.*'),
+                        'badge' => 'FEFO',
+                    ],
+                    [
+                        'label' => 'Master SKU & Katalog',
+                        'url' => route('gudang_farmasi.procurement.skus.index'),
+                        'active' => request()->routeIs('gudang_farmasi.procurement.skus.*'),
+                        'badge' => 'SKU',
+                    ],
+                    [
+                        'label' => 'Kategori Barang',
+                        'url' => route('gudang_farmasi.procurement.categories.index'),
+                        'active' => request()->routeIs('gudang_farmasi.procurement.categories.*'),
+                        'badge' => 'KAT',
+                    ],
+                    [
+                        'label' => 'Master Pemasok (PBF)',
+                        'url' => route('gudang_farmasi.procurement.vendors.index'),
+                        'active' => request()->routeIs('gudang_farmasi.procurement.vendors.*'),
+                        'badge' => 'PBF',
+                    ],
+                    [
+                        'label' => 'Usulan Pembelian (PR)',
+                        'url' => route('gudang_farmasi.procurement.requisitions.index'),
+                        'active' => request()->routeIs('gudang_farmasi.procurement.requisitions.*'),
+                        'badge' => 'PR',
+                    ],
+                    [
+                        'label' => 'Penerimaan Barang (GRN)',
+                        'url' => route('gudang_farmasi.procurement.receipts.index'),
+                        'active' => request()->routeIs('gudang_farmasi.procurement.receipts.*'),
+                        'badge' => 'GRN',
+                    ],
+                    [
+                        'label' => 'Stock Opname & BA',
+                        'url' => route('gudang_farmasi.procurement.opnames.index'),
+                        'active' => request()->routeIs('gudang_farmasi.procurement.opnames.*'),
+                        'badge' => 'BAP',
+                    ],
+                    [
+                        'label' => 'Master Manufacturer',
+                        'url' => route('gudang_farmasi.procurement.manufacturers.index'),
+                        'active' => request()->routeIs('gudang_farmasi.procurement.manufacturers.*'),
+                        'badge' => 'MFR',
+                    ],
+                    [
+                        'label' => 'Master Zat Aktif (BZA)',
+                        'url' => route('master.kfa_substances.index'),
+                        'active' => request()->routeIs('master.kfa_substances.*'),
+                        'badge' => 'KFA',
+                    ],
+                ],
+            ];
+        }
+
+        // 3b2. Unit Pengadaan (`pengadaan`) — Eksklusif Pembuatan PO / Surat Pesanan
+        if ($user->hasRole('pengadaan')) {
+            $sections[] = [
+                'group' => 'Unit Pengadaan',
+                'items' => [
+                    [
+                        'label' => 'Usulan Pembelian (PR)',
+                        'url' => route('pengadaan.procurement.requisitions.index'),
+                        'active' => request()->routeIs('pengadaan.procurement.requisitions.*'),
+                        'badge' => 'PR',
+                    ],
+                    [
+                        'label' => 'Order Pembelian (PO/SP)',
+                        'url' => route('pengadaan.procurement.orders.index'),
+                        'active' => request()->routeIs('pengadaan.procurement.orders.*'),
+                        'badge' => 'PO',
+                    ],
+                    [
+                        'label' => 'Master Pemasok (PBF)',
+                        'url' => route('pengadaan.procurement.vendors.index'),
+                        'active' => request()->routeIs('pengadaan.procurement.vendors.*'),
+                        'badge' => 'PBF',
+                    ],
+                ],
+            ];
+        }
+
+        // 3c. Gudang Umum (`gudang_umum`)
+        if ($user->hasRole('gudang_umum')) {
+            $sections[] = [
+                'group' => 'Gudang Umum',
+                'items' => [
+                    [
+                        'label' => 'Logistik Gudang Umum',
+                        'url' => route('gudang_umum.procurement.dashboard'),
+                        'active' => request()->routeIs('gudang_umum.procurement.dashboard'),
+                        'badge' => 'UMUM',
+                    ],
+                    [
+                        'label' => 'Master SKU & Katalog',
+                        'url' => route('gudang_umum.procurement.skus.index'),
+                        'active' => request()->routeIs('gudang_umum.procurement.skus.*'),
+                        'badge' => 'SKU',
+                    ],
+                    [
+                        'label' => 'Kategori Barang',
+                        'url' => route('gudang_umum.procurement.categories.index'),
+                        'active' => request()->routeIs('gudang_umum.procurement.categories.*'),
+                        'badge' => 'KAT',
+                    ],
+                ],
+            ];
+        }
+
+        // 3d. Gudang Gizi (`gudang_gizi`)
+        if ($user->hasRole('gudang_gizi')) {
+            $sections[] = [
+                'group' => 'Gudang Gizi',
+                'items' => [
+                    [
+                        'label' => 'Logistik Gudang Gizi',
+                        'url' => route('gudang_gizi.procurement.dashboard'),
+                        'active' => request()->routeIs('gudang_gizi.procurement.dashboard'),
+                        'badge' => 'GIZI',
+                    ],
+                    [
+                        'label' => 'Master SKU & Katalog',
+                        'url' => route('gudang_gizi.procurement.skus.index'),
+                        'active' => request()->routeIs('gudang_gizi.procurement.skus.*'),
+                        'badge' => 'SKU',
+                    ],
+                    [
+                        'label' => 'Kategori Barang',
+                        'url' => route('gudang_gizi.procurement.categories.index'),
+                        'active' => request()->routeIs('gudang_gizi.procurement.categories.*'),
+                        'badge' => 'KAT',
                     ],
                 ],
             ];
@@ -166,10 +318,28 @@ final class RoleNavigationBuilder
                         'badge' => 'FHIR',
                     ],
                     [
+                        'label' => 'Layanan & Poli FHIR',
+                        'url' => route('admin.master.healthcare_services.index'),
+                        'active' => request()->routeIs('admin.master.healthcare_services.*'),
+                        'badge' => 'SVC',
+                    ],
+                    [
                         'label' => 'Lokasi & Bed FHIR',
                         'url' => route('admin.master.locations.index'),
                         'active' => request()->routeIs('admin.master.locations.*'),
                         'badge' => 'BED',
+                    ],
+                    [
+                        'label' => 'Jadwal & Slot FHIR',
+                        'url' => route('admin.master.schedules.index'),
+                        'active' => request()->routeIs('admin.master.schedules.*', 'admin.master.slots.*'),
+                        'badge' => 'SLOT',
+                    ],
+                    [
+                        'label' => 'Master Zat Aktif (BZA)',
+                        'url' => route('master.kfa_substances.index'),
+                        'active' => request()->routeIs('master.kfa_substances.*'),
+                        'badge' => 'KFA',
                     ],
                     [
                         'label' => 'Lisensi (yankep.or.id)',
