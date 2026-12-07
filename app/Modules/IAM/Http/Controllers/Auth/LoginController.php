@@ -10,12 +10,10 @@ use App\Modules\IAM\Http\Requests\LoginRequest;
 use App\Modules\IAM\Models\User;
 use App\Modules\IAM\Services\AuthService;
 use App\Shared\Services\LicenseService;
-use App\Shared\Support\SchemaTable;
-use App\Shared\Support\TenantContext;
+use App\Shared\Support\ActiveRoleContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 final class LoginController extends Controller
@@ -38,11 +36,16 @@ final class LoginController extends Controller
         $request->session()->regenerate();
         $request->session()->put(EnforceIdleTimeout::SESSION_LAST_ACTIVITY_KEY, now()->timestamp);
 
+        $activeRole = ActiveRoleContext::resolve($user, $request);
+        if ($activeRole !== null) {
+            ActiveRoleContext::set($request, $activeRole);
+        }
+
         if (! $user->hasConfirmedTotp()) {
             return redirect()->route('auth.totp.setup');
         }
 
-        return redirect()->intended($this->landingUrlFor($user));
+        return redirect()->intended(ActiveRoleContext::landingUrlForRole($activeRole));
     }
 
     /**
@@ -72,53 +75,10 @@ final class LoginController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         $request->session()->put(EnforceIdleTimeout::SESSION_LAST_ACTIVITY_KEY, now()->timestamp);
+        ActiveRoleContext::set($request, $validated['role']);
 
-        return redirect()->to($this->landingUrlFor($user))
+        return redirect()->to(ActiveRoleContext::landingUrlForRole($validated['role']))
             ->with('status', "Dev Quick Login aktif sebagai {$user->name} ({$validated['role']}).");
-    }
-
-    private function landingUrlFor(User $user): string
-    {
-        if ($user->hasRole('admission')) {
-            return route('admission.patient.registrations.index');
-        }
-        if ($user->hasRole('admin')) {
-            return route('admin.iam.users.index');
-        }
-        if ($user->hasRole('apoteker')) {
-            return route('apoteker.pharmacy.queue.index');
-        }
-        if ($user->hasRole('gudang_farmasi')) {
-            return route('gudang_farmasi.procurement.stock.index');
-        }
-        if ($user->hasRole('pengadaan')) {
-            return route('pengadaan.procurement.orders.index');
-        }
-        if ($user->hasRole('gudang_umum')) {
-            return route('gudang_umum.procurement.dashboard');
-        }
-        if ($user->hasRole('gudang_gizi')) {
-            return route('gudang_gizi.procurement.dashboard');
-        }
-        if ($user->hasRole('kasir')) {
-            return route('kasir.billing.invoices.index');
-        }
-        if ($user->hasRole('akuntansi')) {
-            return route('akuntansi.accounting.reports.index');
-        }
-
-        $demoEncounterId = DB::table(SchemaTable::name('clinical.encounters'))
-            ->where('tenant_id', TenantContext::id())
-            ->value('id');
-
-        if ($demoEncounterId && $user->hasRole('dokter')) {
-            return route('dokter.clinical.encounters.show', $demoEncounterId);
-        }
-        if ($demoEncounterId && $user->hasRole('perawat')) {
-            return route('perawat.clinical.observations.index', $demoEncounterId);
-        }
-
-        return route('workspace.home');
     }
 
     public function destroy(Request $request): RedirectResponse

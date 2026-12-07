@@ -19,7 +19,7 @@ Tampilan klinis modern yang bersih, presisi, futuristik, dan nyaman dipakai shif
 - **Tipografi:** `Plus Jakarta Sans` atau `Inter` untuk UI; `JetBrains Mono` dengan `tabular-nums` untuk MRN, dosis obat, tanda vital, nomor invoice, dan angka akuntansi agar kolom selalu sejajar.
 
 ## 2. Ergonomi UX & Alur Kerja Cepat (Rumah Sakit)
-- **App Shell Adaptif:** Collapsible Sidebar (desktop) → Off-canvas Drawer (tablet/mobile), Sticky Topbar dengan indikator tenant aktif, shift/role aktif, toggle Light/Dark, dan **Command Palette (`Ctrl+K`)** berbasis Alpine.js untuk pencarian cepat pasien (MRN/NIK), poliklinik, resep, & navigasi menu.
+- **App Shell Adaptif:** Collapsible Sidebar (desktop) → Off-canvas Drawer (tablet/mobile), **Multi-Hospital Tenant Switcher** (pindah RS via one-time handoff token untuk dokter/staf dengan `GlobalIdentity` aktif di >1 RS), **Active Role Switcher** (dropdown pindah peran kerja untuk akun multi-role yang sekaligus membatasi menu sidebar dan akses route `role:*` hanya ke peran aktif), **Accordion Grup Navigasi**, Sticky Topbar dengan indikator tenant & peran aktif, toggle Light/Dark, dan **Command Palette (`Ctrl+K`)** berbasis Alpine.js untuk pencarian cepat menu peran aktif, berpindah peran, serta berpindah RS via keyboard.
 - **Role-Focused Workspace:** Menu & widget dashboard disesuaikan per role (Dokter: antrean & split-view SOAP; Perawat: e-MAR & vital signs; Apoteker: antrean telaah & double-check; Kasir: shift & split billing; Akuntansi: jurnal & aging).
 - **Zero-Friction Forms:**
   - Keyboard-friendly (`Tab` order rapi, `Ctrl+S` simpan, `Esc` tutup modal/drawer).

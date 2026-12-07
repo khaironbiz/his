@@ -14,4 +14,10 @@ enum AuthEventType: string
     case TOTP_CONFIRMED = 'auth.totp.confirmed';
     case TOTP_RESET = 'auth.totp.reset';
     case USER_CREATED = 'iam.user.created';
+    case USER_UPDATED = 'iam.user.updated';
+    case USER_ROLES_SYNCED = 'iam.user_roles.synced';
+    case USER_STATUS_CHANGED = 'iam.user.status_changed';
+    case USER_PIN_RESET = 'iam.user.pin_reset';
+    case USER_UNLOCKED = 'iam.user.unlocked';
+    case TENANT_SWITCHED = 'auth.tenant.switched';
 }

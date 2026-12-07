@@ -26,13 +26,17 @@ final class TotpSetupController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $user->loadMissing('globalIdentity');
 
-        $secret = $user->totp_secret_encrypted
-            ? Crypt::decryptString($user->totp_secret_encrypted)
+        $encryptedSecret = $user->effectiveTotpSecretEncrypted();
+        $secret = $encryptedSecret
+            ? Crypt::decryptString($encryptedSecret)
             : $this->totpService->generateSecret();
 
-        if (! $user->totp_secret_encrypted) {
-            $user->forceFill(['totp_secret_encrypted' => Crypt::encryptString($secret)])->save();
+        if (! $encryptedSecret) {
+            $newEncrypted = Crypt::encryptString($secret);
+            $user->forceFill(['totp_secret_encrypted' => $newEncrypted])->save();
+            $user->globalIdentity?->forceFill(['totp_secret_encrypted' => $newEncrypted])->save();
         }
 
         $tenantName = TenantContext::tenant()?->name ?? config('app.name');
@@ -49,13 +53,16 @@ final class TotpSetupController extends Controller
 
         /** @var User $user */
         $user = $request->user();
-        $secret = Crypt::decryptString((string) $user->totp_secret_encrypted);
+        $user->loadMissing('globalIdentity');
+        $secret = Crypt::decryptString((string) $user->effectiveTotpSecretEncrypted());
 
-        if (! $this->totpService->consumeCode($user->id, $secret, (string) $validated['otp'])) {
+        if (! $this->totpService->consumeCode($user->totpThrottleKey(), $secret, (string) $validated['otp'])) {
             return back()->withErrors(['otp' => 'Kode OTP Google Authenticator tidak valid atau sudah digunakan.']);
         }
 
-        $user->forceFill(['totp_confirmed_at' => now()])->save();
+        $confirmedAt = now();
+        $user->forceFill(['totp_confirmed_at' => $confirmedAt])->save();
+        $user->globalIdentity?->forceFill(['totp_confirmed_at' => $confirmedAt])->save();
 
         $this->auditLogger->log(
             AuthEventType::TOTP_CONFIRMED->value,

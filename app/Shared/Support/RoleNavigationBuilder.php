@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace App\Shared\Support;
 
+use App\Modules\IAM\Models\Role;
 use App\Modules\IAM\Models\User;
 
 /**
- * Single source of truth for role-filtered sidebar navigation.
+ * Single source of truth for active-role-filtered sidebar navigation & Command Palette (`Ctrl+K`).
  *
- * Ensures every user ONLY sees menu groups and links that their assigned role(s)
- * are authorized to access (supports multi-role staff accounts without duplicates).
+ * Ensures every user ONLY sees menu groups and links belonging to their currently active role,
+ * eliminating multi-role sidebar clutter and duplicate menu entries.
  */
 final class RoleNavigationBuilder
 {
     /**
      * @return array<int, array{group: string, items: array<int, array{label: string, url: string, active: bool, badge: ?string}>}>
      */
-    public static function forUser(?User $user): array
+    public static function forUser(?User $user, ?string $activeRole = null): array
     {
         if ($user === null) {
             return [
@@ -36,6 +37,11 @@ final class RoleNavigationBuilder
         }
 
         $user->loadMissing('roles');
+        $resolvedRole = $activeRole ?? ActiveRoleContext::resolve($user);
+
+        if ($resolvedRole !== null && ! $user->hasRole($resolvedRole)) {
+            $resolvedRole = ActiveRoleContext::resolve($user);
+        }
 
         $sections = [
             [
@@ -51,9 +57,83 @@ final class RoleNavigationBuilder
             ],
         ];
 
-        // 1. Admisi (Strictly `admission` role ONLY)
-        if ($user->hasRole('admission')) {
-            $sections[] = [
+        $roleSection = self::sectionForRole($resolvedRole);
+        if ($roleSection !== null) {
+            $sections[] = $roleSection;
+        }
+
+        return $sections;
+    }
+
+    /**
+     * Build flat menu items, switchable roles, and switchable hospitals for the Command Palette (`Ctrl+K`).
+     *
+     * @param  array<int, array{id: string, code: string, name: string, subdomain: string, current: bool}>  $accessibleTenants
+     * @return array{
+     *     menus: array<int, array{label: string, group: string, url: string, badge: ?string, active: bool}>,
+     *     roles: array<int, array{code: string, name: string, active: bool}>,
+     *     tenants: array<int, array{id: string, code: string, name: string, current: bool}>
+     * }
+     */
+    public static function commandPaletteData(?User $user, ?string $activeRole = null, array $accessibleTenants = []): array
+    {
+        $resolvedRole = $user !== null ? ($activeRole ?? ActiveRoleContext::resolve($user)) : null;
+        $sections = self::forUser($user, $resolvedRole);
+
+        $menus = [];
+        foreach ($sections as $section) {
+            foreach ($section['items'] as $item) {
+                $menus[] = [
+                    'label' => $item['label'],
+                    'group' => $section['group'],
+                    'url' => $item['url'],
+                    'badge' => $item['badge'],
+                    'active' => $item['active'],
+                ];
+            }
+        }
+
+        $roles = [];
+        if ($user !== null) {
+            $user->loadMissing('roles');
+            if ($user->roles->count() > 1) {
+                foreach ($user->roles->sortBy('name') as $role) {
+                    /** @var Role $role */
+                    $roles[] = [
+                        'code' => $role->code,
+                        'name' => $role->name,
+                        'active' => $role->code === $resolvedRole,
+                    ];
+                }
+            }
+        }
+
+        $tenants = count($accessibleTenants) > 1
+            ? array_values(array_map(
+                static fn (array $t): array => [
+                    'id' => $t['id'],
+                    'code' => $t['code'],
+                    'name' => $t['name'],
+                    'current' => $t['current'],
+                ],
+                $accessibleTenants,
+            ))
+            : [];
+
+        return [
+            'menus' => $menus,
+            'roles' => $roles,
+            'tenants' => $tenants,
+        ];
+    }
+
+    /**
+     * @return array{group: string, items: array<int, array{label: string, url: string, active: bool, badge: ?string}>}|null
+     */
+    private static function sectionForRole(?string $roleCode): ?array
+    {
+        return match ($roleCode) {
+            'admission' => [
                 'group' => 'Admisi & Pendaftaran',
                 'items' => [
                     [
@@ -75,12 +155,8 @@ final class RoleNavigationBuilder
                         'badge' => 'ENC',
                     ],
                 ],
-            ];
-        }
-
-        // 2. Klinis & RME (`dokter`, `perawat`)
-        if ($user->hasRole(['dokter', 'perawat'])) {
-            $sections[] = [
+            ],
+            'dokter', 'perawat' => [
                 'group' => 'Rekam Medis (RME)',
                 'items' => [
                     [
@@ -96,12 +172,8 @@ final class RoleNavigationBuilder
                         'badge' => 'LOINC',
                     ],
                 ],
-            ];
-        }
-
-        // 3. Farmasi (`apoteker`)
-        if ($user->hasRole('apoteker')) {
-            $sections[] = [
+            ],
+            'apoteker' => [
                 'group' => 'Instalasi Farmasi',
                 'items' => [
                     [
@@ -117,12 +189,8 @@ final class RoleNavigationBuilder
                         'badge' => 'KFA',
                     ],
                 ],
-            ];
-        }
-
-        // 3b. Gudang Farmasi (`gudang_farmasi`)
-        if ($user->hasRole('gudang_farmasi')) {
-            $sections[] = [
+            ],
+            'gudang_farmasi' => [
                 'group' => 'Gudang Farmasi',
                 'items' => [
                     [
@@ -180,12 +248,8 @@ final class RoleNavigationBuilder
                         'badge' => 'KFA',
                     ],
                 ],
-            ];
-        }
-
-        // 3b2. Unit Pengadaan (`pengadaan`) — Eksklusif Pembuatan PO / Surat Pesanan
-        if ($user->hasRole('pengadaan')) {
-            $sections[] = [
+            ],
+            'pengadaan' => [
                 'group' => 'Unit Pengadaan',
                 'items' => [
                     [
@@ -207,12 +271,8 @@ final class RoleNavigationBuilder
                         'badge' => 'PBF',
                     ],
                 ],
-            ];
-        }
-
-        // 3c. Gudang Umum (`gudang_umum`)
-        if ($user->hasRole('gudang_umum')) {
-            $sections[] = [
+            ],
+            'gudang_umum' => [
                 'group' => 'Gudang Umum',
                 'items' => [
                     [
@@ -234,12 +294,8 @@ final class RoleNavigationBuilder
                         'badge' => 'KAT',
                     ],
                 ],
-            ];
-        }
-
-        // 3d. Gudang Gizi (`gudang_gizi`)
-        if ($user->hasRole('gudang_gizi')) {
-            $sections[] = [
+            ],
+            'gudang_gizi' => [
                 'group' => 'Gudang Gizi',
                 'items' => [
                     [
@@ -261,12 +317,8 @@ final class RoleNavigationBuilder
                         'badge' => 'KAT',
                     ],
                 ],
-            ];
-        }
-
-        // 4. Kasir / Billing (`kasir`)
-        if ($user->hasRole('kasir')) {
-            $sections[] = [
+            ],
+            'kasir' => [
                 'group' => 'Kasir & Billing',
                 'items' => [
                     [
@@ -276,12 +328,8 @@ final class RoleNavigationBuilder
                         'badge' => null,
                     ],
                 ],
-            ];
-        }
-
-        // 5. Akuntansi ERP (`akuntansi`)
-        if ($user->hasRole('akuntansi')) {
-            $sections[] = [
+            ],
+            'akuntansi' => [
                 'group' => 'Akuntansi ERP',
                 'items' => [
                     [
@@ -291,12 +339,8 @@ final class RoleNavigationBuilder
                         'badge' => 'ERP',
                     ],
                 ],
-            ];
-        }
-
-        // 6. Administrasi & IAM (`admin`)
-        if ($user->hasRole('admin')) {
-            $sections[] = [
+            ],
+            'admin' => [
                 'group' => 'IAM & Master RS',
                 'items' => [
                     [
@@ -310,6 +354,12 @@ final class RoleNavigationBuilder
                         'url' => route('admin.iam.roles.index'),
                         'active' => request()->routeIs('admin.iam.roles.*'),
                         'badge' => 'RBAC',
+                    ],
+                    [
+                        'label' => 'Master Profesi (PPA)',
+                        'url' => route('admin.master.professions.index'),
+                        'active' => request()->routeIs('admin.master.professions.*'),
+                        'badge' => 'PPA',
                     ],
                     [
                         'label' => 'Organisasi HL7 FHIR',
@@ -360,9 +410,8 @@ final class RoleNavigationBuilder
                         'badge' => 'KEY',
                     ],
                 ],
-            ];
-        }
-
-        return $sections;
+            ],
+            default => null,
+        };
     }
 }

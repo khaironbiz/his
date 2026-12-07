@@ -50,11 +50,11 @@ final class AuthService
 
         /** @var User|null $user */
         $user = User::query()
-            ->with('roles.permissions')
+            ->with(['roles.permissions', 'globalIdentity'])
             ->where('username', $dto->username)
             ->first();
 
-        if ($user === null || ! $user->is_active) {
+        if ($user === null || ! $user->is_active || ($user->globalIdentity !== null && ! $user->globalIdentity->is_active)) {
             $this->auditLogger->log(
                 AuthEventType::LOGIN_FAILED->value,
                 metadata: ['username' => $dto->username, 'reason' => 'unknown_or_inactive'],
@@ -64,7 +64,7 @@ final class AuthService
             $this->fail();
         }
 
-        if ($user->isLocked()) {
+        if ($user->isEffectivelyLocked()) {
             $this->auditLogger->log(
                 AuthEventType::LOGIN_FAILED->value,
                 actorUserId: $user->id,
@@ -77,7 +77,7 @@ final class AuthService
             ]);
         }
 
-        $pinValid = Hash::check($dto->pin, $user->pin_hash);
+        $pinValid = Hash::check($dto->pin, $user->effectivePinHash());
         $otpValid = $this->verifyUserOtp($user, $dto->otp);
 
         if (! $pinValid || ! $otpValid) {
@@ -85,11 +85,20 @@ final class AuthService
             $this->fail();
         }
 
+        $now = now();
         $user->forceFill([
             'failed_login_attempts' => 0,
             'locked_until' => null,
-            'last_login_at' => now(),
+            'last_login_at' => $now,
         ])->save();
+
+        if ($user->globalIdentity !== null) {
+            $user->globalIdentity->forceFill([
+                'failed_login_attempts' => 0,
+                'locked_until' => null,
+                'last_login_at' => $now,
+            ])->save();
+        }
 
         $this->auditLogger->log(
             AuthEventType::LOGIN_SUCCESS->value,
@@ -111,11 +120,11 @@ final class AuthService
     {
         /** @var User|null $user */
         $user = User::query()
-            ->with('roles')
+            ->with(['roles', 'globalIdentity'])
             ->where('username', $dto->username)
             ->first();
 
-        if ($user === null || ! $user->is_active || ! $user->hasRole('admin')) {
+        if ($user === null || ! $user->is_active || ($user->globalIdentity !== null && ! $user->globalIdentity->is_active) || ! $user->hasRole('admin')) {
             $this->auditLogger->log(
                 AuthEventType::LOGIN_FAILED->value,
                 actorUserId: $user?->id,
@@ -126,13 +135,13 @@ final class AuthService
             $this->fail();
         }
 
-        if ($user->isLocked()) {
+        if ($user->isEffectivelyLocked()) {
             throw ValidationException::withMessages([
                 'username' => 'Akun Admin terkunci sementara. Coba beberapa saat lagi.',
             ]);
         }
 
-        $pinValid = Hash::check($dto->pin, $user->pin_hash);
+        $pinValid = Hash::check($dto->pin, $user->effectivePinHash());
         $otpValid = $this->verifyUserOtp($user, $dto->otp);
 
         if (! $pinValid || ! $otpValid) {
@@ -155,13 +164,15 @@ final class AuthService
 
     private function verifyUserOtp(User $user, string $otp): bool
     {
-        if (empty($user->totp_secret_encrypted)) {
+        $encryptedSecret = $user->effectiveTotpSecretEncrypted();
+
+        if (empty($encryptedSecret)) {
             return false;
         }
 
-        $secret = Crypt::decryptString($user->totp_secret_encrypted);
+        $secret = Crypt::decryptString($encryptedSecret);
 
-        return $this->totpService->consumeCode($user->id, $secret, $otp);
+        return $this->totpService->consumeCode($user->totpThrottleKey(), $secret, $otp);
     }
 
     private function recordFailure(User $user, ?string $ipAddress, string $reason): void
@@ -171,11 +182,21 @@ final class AuthService
         $lockoutMinutes = (int) config('his.auth.lockout_minutes', 15);
 
         $isNowLocked = $attempts >= $maxAttempts;
+        $lockedUntil = $isNowLocked ? now()->addMinutes($lockoutMinutes) : $user->locked_until;
 
         $user->forceFill([
             'failed_login_attempts' => $attempts,
-            'locked_until' => $isNowLocked ? now()->addMinutes($lockoutMinutes) : $user->locked_until,
+            'locked_until' => $lockedUntil,
         ])->save();
+
+        if ($user->globalIdentity !== null) {
+            $globalAttempts = $user->globalIdentity->failed_login_attempts + 1;
+            $globalLocked = $globalAttempts >= $maxAttempts;
+            $user->globalIdentity->forceFill([
+                'failed_login_attempts' => $globalAttempts,
+                'locked_until' => $globalLocked ? now()->addMinutes($lockoutMinutes) : $user->globalIdentity->locked_until,
+            ])->save();
+        }
 
         $this->auditLogger->log(
             $isNowLocked ? AuthEventType::ACCOUNT_LOCKED->value : AuthEventType::LOGIN_FAILED->value,

@@ -18,10 +18,12 @@ use App\Modules\Clinical\Domain\Events\EncounterLocationTransferred;
 use App\Modules\Clinical\Services\PatientAllergyChecker;
 use App\Modules\Master\Contracts\EncounterMasterLookupInterface;
 use App\Modules\Master\Contracts\KfaSubstanceCatalogInterface;
+use App\Modules\Master\Contracts\PractitionerLookupInterface;
 use App\Modules\Master\Listeners\SyncBedStatusOnEncounterEvents;
 use App\Modules\Master\Listeners\SyncScheduleSlotOnAppointmentEvents;
 use App\Modules\Master\Services\EncounterMasterLookupService;
 use App\Modules\Master\Services\KfaSubstanceService;
+use App\Modules\Master\Services\PractitionerLookupService;
 use App\Modules\Patient\Contracts\PatientLookupInterface;
 use App\Modules\Patient\Services\PatientLookupService;
 use App\Modules\Pharmacy\Contracts\MedicationCatalogReaderInterface;
@@ -52,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(MedicationCatalogReaderInterface::class, MedicationCatalogService::class);
         $this->app->singleton(KfaSubstanceCatalogInterface::class, KfaSubstanceService::class);
         $this->app->singleton(EncounterMasterLookupInterface::class, EncounterMasterLookupService::class);
+        $this->app->singleton(PractitionerLookupInterface::class, PractitionerLookupService::class);
         $this->app->singleton(PatientLookupInterface::class, PatientLookupService::class);
     }
 

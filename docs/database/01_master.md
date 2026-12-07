@@ -1,8 +1,8 @@
-# 01 — Schema `master` (21 Tabel: 4 Global + 17 Tenant-Scoped)
+# 01 — Schema `master` (23 Tabel: 6 Global + 17 Tenant-Scoped)
 
 **External FKs:** None (schema fondasi yang direferensikan oleh seluruh schema lain).
 
-## 1. Tabel Global (4 Tabel — Tanpa `tenant_id`, Extend `BaseGlobalModel`, Excluded from RLS)
+## 1. Tabel Global (6 Tabel — Tanpa `tenant_id`, Extend `BaseGlobalModel`, Excluded from RLS)
 
 | Tabel | Kolom Kunci, Constraint & Indeks | Fungsi |
 | :--- | :--- | :--- |
@@ -10,6 +10,8 @@
 | `master.code_systems` | `id UUID PK`, `code`, `uri`, `name` | Katalog standar global (ICD-10, ICD-11, ICD-9-CM, SNOMED CT, LOINC, KFA/ATC, UCUM) |
 | `master.terminology_concepts` | `id UUID PK`, `code_system_id FK -> master.code_systems`, `code`, `display`, `definition`, `parent_code`, `attributes JSONB`; **Index:** `pg_trgm` GIN pada `display` | Kamus konsep terminologi global (*autocomplete*) |
 | `master.permissions` | `id UUID PK`, `name` (`module.resource.action`) | Daftar hak akses granular sistem |
+| `master.global_identities` | `id UUID PK`, `email` (`UNIQUE`), `full_name`, `ihs_practitioner_id` (`UNIQUE` nullable), `pin_hash`, `totp_secret_encrypted`, `totp_confirmed_at`, `recovery_codes_encrypted`, `failed_login_attempts`, `locked_until`, `last_login_at`, `is_active` | Identitas login tunggal lintas-RS (1 PIN + 1 Google Authenticator TOTP untuk dokter/staf yang berpraktik di beberapa RS) |
+| `master.global_identity_tenants` | `id UUID PK`, `global_identity_id FK`, `tenant_id FK`, `user_id FK`, `is_active`; `UNIQUE (global_identity_id, tenant_id)`, `UNIQUE (user_id)` | Indeks keanggotaan Zero-PII (O(1)) untuk **Tenant Switcher** tanpa melemahkan RLS pada `master.users` |
 
 ## 2. Tabel Tenant-Scoped (17 Tabel — Wajib `tenant_id FK -> master.tenants`, Extend `BaseTenantModel`, RLS Active)
 
@@ -17,9 +19,9 @@
 | :--- | :--- | :--- |
 | `master.roles` | `id UUID PK`, `tenant_id`, `name`, `code` | Peran pengguna per RS (30–50+ role: Dokter, Perawat, Apoteker, Kasir, Akuntansi, Admin, dll.) |
 | `master.role_permissions` | `id UUID PK`, `tenant_id`, `role_id FK -> master.roles`, `permission_id FK -> master.permissions` | Pemetaan peran ke permissions global |
-| `master.users` | `id UUID PK`, `tenant_id`, `email`, `username`, `pin_hash` (Argon2id/Bcrypt), `totp_secret_encrypted`, `totp_confirmed_at`, `recovery_codes_encrypted`, `failed_login_attempts`, `locked_until`; **`UNIQUE (tenant_id, email)`**, **`UNIQUE (tenant_id, username)`** | Akun pengguna RS (Auth: Username + PIN + Google Authenticator TOTP) |
+| `master.users` | `id UUID PK`, `tenant_id`, `global_identity_id FK -> master.global_identities` (nullable), `email`, `username`, `pin_hash` (Argon2id/Bcrypt), `totp_secret_encrypted`, `totp_confirmed_at`, `recovery_codes_encrypted`, `failed_login_attempts`, `locked_until`; **`UNIQUE (tenant_id, email)`**, **`UNIQUE (tenant_id, username)`**, **`UNIQUE (tenant_id, global_identity_id)`** | Akun pengguna RS (Auth: Username + PIN + Google Authenticator TOTP; mendukung penautan ke `GlobalIdentity` lintas-RS) |
 | `master.user_roles` | `id UUID PK`, `tenant_id`, `user_id FK -> master.users`, `role_id FK -> master.roles` | Penugasan multi-peran ke pengguna |
-| `master.professions` | `id UUID PK`, `tenant_id`, `code`, `name` | Master profesi klinis (Dokter Umum/Spesialis, Perawat, Bidan, Apoteker, Nutrisionis, Fisioterapis) |
+| `master.professions` | `id UUID PK`, `tenant_id`, `code` (`UNIQUE (tenant_id, code)`), `name`, `is_clinical`, `is_active`, `fhir_code`, `description`; **Index:** `idx_professions_tenant_active` `(tenant_id, is_active, is_clinical)` | Master profesi klinis (PPA: Dokter Umum/Spesialis, Perawat, Bidan, Apoteker, Nutrisionis, Fisioterapis, ATLM, Radiografer) & non-klinis dengan kode referensi FHIR/SISDMK |
 | `master.organizations` | `id UUID PK`, `tenant_id`, `parent_id FK -> master.organizations`, `code`, `type_code` (`prov\|dept\|team\|govt\|ins\|edu\|other`), `name`, `alias`, `fhir_id`, `phone`, `email`, `website`, `address_line`, `province_code`..`postal_code`, `fhir_payload JSONB`, `is_active` | Hierarki organisasi / instalasi RS standar HL7 FHIR R4 Organization |
 | `master.locations` | `id UUID PK`, `tenant_id`, `parent_id FK -> master.locations`, `organization_id FK`, `code`, `name`, `description`, `physical_type` (`si\|bu\|lvl\|wa\|ro\|bd\|area`), `mode` (`instance\|kind`), `fhir_status` (`active\|suspended\|inactive`), `operational_status` (`U\|O\|H\|C\|K\|I`), `status` (`available\|occupied\|cleaning\|maintenance`), `longitude`, `latitude`, `altitude`, `phone`, `email`, `fhir_id`, `fhir_payload JSONB` | Hierarki lokasi & bed management standar HL7 FHIR R4 Location |
 | `master.healthcare_services` | `id UUID PK`, `tenant_id`, `organization_id FK`, `code`, `name`, `category` (`outpatient\|emergency\|inpatient\|icu\|ibs\|hemodialysis\|diagnostic\|pharmacy\|rehab`), `fhir_id`, `service_type_code`, `service_type_display`, `specialty_code` (SNOMED-CT), `specialty_display`, `comment`, `extra_details`, `phone`, `email`, `appointment_required`, `available_times JSONB`, `fhir_payload JSONB`, `is_active` | Poliklinik & layanan medis standar HL7 FHIR R4 / SATUSEHAT `HealthcareService` |

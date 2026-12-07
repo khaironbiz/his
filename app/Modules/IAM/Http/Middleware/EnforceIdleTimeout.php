@@ -28,6 +28,21 @@ final class EnforceIdleTimeout
         $user = $request->user();
 
         if ($user !== null) {
+            if (! $user->is_active) {
+                $this->authService->recordLogout($user, $request->ip(), idleTimeout: false);
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => 'Akun Anda telah dinonaktifkan oleh Admin RS.'], 401);
+                }
+
+                return redirect()
+                    ->route('auth.login')
+                    ->withErrors(['username' => 'Akun Anda telah dinonaktifkan oleh Admin RS.']);
+            }
+
             $timeoutSeconds = (int) config('his.auth.idle_timeout_minutes', 20) * 60;
             $lastActivity = $request->session()->get(self::SESSION_LAST_ACTIVITY_KEY);
             $now = now()->timestamp;

@@ -6,6 +6,7 @@ use App\Modules\Master\Http\Controllers\Admin\HealthcareServiceController;
 use App\Modules\Master\Http\Controllers\Admin\LocationController;
 use App\Modules\Master\Http\Controllers\Admin\OrganizationController;
 use App\Modules\Master\Http\Controllers\Admin\PayerController;
+use App\Modules\Master\Http\Controllers\Admin\ProfessionController;
 use App\Modules\Master\Http\Controllers\Admin\ScheduleSlotController;
 use App\Modules\Master\Http\Controllers\Admin\TerminologyController;
 use App\Modules\Master\Http\Controllers\KfaSubstanceController;
@@ -17,6 +18,14 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'role:admin'])
     ->prefix('admin/master')
     ->group(function (): void {
+        Route::prefix('professions')->group(function (): void {
+            Route::get('/', [ProfessionController::class, 'index'])->name('admin.master.professions.index');
+            Route::post('/', [ProfessionController::class, 'store'])->name('admin.master.professions.store');
+            Route::put('/{profession}', [ProfessionController::class, 'update'])->name('admin.master.professions.update');
+            Route::patch('/{profession}/toggle', [ProfessionController::class, 'toggle'])->name('admin.master.professions.toggle');
+            Route::delete('/{profession}', [ProfessionController::class, 'destroy'])->name('admin.master.professions.destroy');
+        });
+
         Route::prefix('organizations')->group(function (): void {
             Route::get('/', [OrganizationController::class, 'index'])->name('admin.master.organizations.index');
             Route::post('/', [OrganizationController::class, 'store'])->name('admin.master.organizations.store');

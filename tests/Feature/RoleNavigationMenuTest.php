@@ -29,6 +29,7 @@ it('shows only IAM and FHIR organization menus to admin role and hides admission
         ->assertOk()
         ->assertSee('Staf &amp; Akun IAM', false)
         ->assertSee('Role &amp; Hak Akses', false)
+        ->assertSee('Master Profesi (PPA)')
         ->assertSee('Organisasi HL7 FHIR')
         ->assertDontSee('Pendaftaran Pasien')
         ->assertDontSee('Antrean Resep &amp; Dispense', false);

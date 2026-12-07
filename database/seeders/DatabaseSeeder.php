@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             TenantSeeder::class,
             CodeSystemSeeder::class,
+            ProfessionSeeder::class,
             IamSeeder::class,
             ClinicalDemoSeeder::class,
             AccountingCoaSeeder::class,

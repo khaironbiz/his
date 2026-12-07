@@ -19,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class SetTenantContext
 {
+    public const LOCAL_TENANT_COOKIE = 'his_tenant_code';
+
     public function handle(Request $request, Closure $next): Response
     {
         $tenant = $this->resolveTenant($request);
@@ -56,8 +58,24 @@ final class SetTenantContext
             }
         }
 
-        // 3. Local / testing fallback to default configured tenant code
+        // 3. Local / testing handoff query, cookie, or default configured tenant code
         if (app()->environment(['local', 'testing'])) {
+            $queryCode = $request->query('tenant_code');
+            if (is_string($queryCode) && $queryCode !== '' && str_starts_with($request->path(), 'auth/tenant-handoff/')) {
+                $tenant = Tenant::query()->where('code', $queryCode)->first();
+                if ($tenant !== null) {
+                    return $tenant;
+                }
+            }
+
+            $cookieCode = $request->cookie(self::LOCAL_TENANT_COOKIE);
+            if (is_string($cookieCode) && $cookieCode !== '') {
+                $tenant = Tenant::query()->where('code', $cookieCode)->first();
+                if ($tenant !== null) {
+                    return $tenant;
+                }
+            }
+
             $defaultCode = (string) config('his.default_tenant_code');
 
             if ($defaultCode !== '') {
