@@ -336,6 +336,18 @@ final class RoleNavigationBuilder
                         'badge' => 'SLOT',
                     ],
                     [
+                        'label' => 'Penjamin & Payplan',
+                        'url' => route('admin.master.payers.index'),
+                        'active' => request()->routeIs('admin.master.payers.*', 'admin.master.payer_plans.*'),
+                        'badge' => 'PLAN',
+                    ],
+                    [
+                        'label' => 'Code Systems & Terminologi',
+                        'url' => route('admin.master.code_systems.index'),
+                        'active' => request()->routeIs('admin.master.code_systems.*', 'admin.master.terminology_concepts.*'),
+                        'badge' => 'TERM',
+                    ],
+                    [
                         'label' => 'Master Zat Aktif (BZA)',
                         'url' => route('master.kfa_substances.index'),
                         'active' => request()->routeIs('master.kfa_substances.*'),

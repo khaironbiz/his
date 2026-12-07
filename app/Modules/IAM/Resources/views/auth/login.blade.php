@@ -164,5 +164,7 @@
             Dilindungi 3-Faktor (Username + PIN + Google Authenticator) &amp; Audit Trail UU PDP.
         </p>
     </div>
+
+    <x-ui.sweetalert />
 </body>
 </html>

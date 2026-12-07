@@ -25,4 +25,8 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
 
+RUN printf '#!/bin/sh\nset -e\nmkdir -p /app/storage/framework/views /app/storage/framework/cache/data /app/storage/framework/sessions /app/storage/framework/testing\nexec docker-php-entrypoint "$@"\n' > /usr/local/bin/his-dev-entrypoint \
+    && chmod +x /usr/local/bin/his-dev-entrypoint
+
+ENTRYPOINT ["his-dev-entrypoint"]
 CMD ["frankenphp", "php-server", "--listen", ":8000", "--root", "/app/public"]

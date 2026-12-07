@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Modules\Master\Http\Controllers\Admin\HealthcareServiceController;
 use App\Modules\Master\Http\Controllers\Admin\LocationController;
 use App\Modules\Master\Http\Controllers\Admin\OrganizationController;
+use App\Modules\Master\Http\Controllers\Admin\PayerController;
 use App\Modules\Master\Http\Controllers\Admin\ScheduleSlotController;
+use App\Modules\Master\Http\Controllers\Admin\TerminologyController;
 use App\Modules\Master\Http\Controllers\KfaSubstanceController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +55,31 @@ Route::middleware(['auth', 'role:admin'])
         Route::prefix('slots')->group(function (): void {
             Route::patch('/{slot}/toggle-block', [ScheduleSlotController::class, 'toggleSlotBlock'])->name('admin.master.slots.toggle-block');
             Route::get('/{slot}/fhir', [ScheduleSlotController::class, 'slotFhirJson'])->name('admin.master.slots.fhir');
+        });
+
+        Route::prefix('payers')->group(function (): void {
+            Route::get('/', [PayerController::class, 'index'])->name('admin.master.payers.index');
+            Route::post('/', [PayerController::class, 'store'])->name('admin.master.payers.store');
+            Route::put('/{payer}', [PayerController::class, 'update'])->name('admin.master.payers.update');
+            Route::patch('/{payer}/toggle', [PayerController::class, 'toggle'])->name('admin.master.payers.toggle');
+            Route::post('/{payer}/plans', [PayerController::class, 'storePlan'])->name('admin.master.payers.plans.store');
+        });
+
+        Route::prefix('payer-plans')->group(function (): void {
+            Route::put('/{payerPlan}', [PayerController::class, 'updatePlan'])->name('admin.master.payer_plans.update');
+            Route::patch('/{payerPlan}/toggle', [PayerController::class, 'togglePlan'])->name('admin.master.payer_plans.toggle');
+        });
+
+        Route::prefix('code-systems')->group(function (): void {
+            Route::get('/', [TerminologyController::class, 'index'])->name('admin.master.code_systems.index');
+            Route::post('/', [TerminologyController::class, 'storeCodeSystem'])->name('admin.master.code_systems.store');
+            Route::put('/{codeSystem}', [TerminologyController::class, 'updateCodeSystem'])->name('admin.master.code_systems.update');
+        });
+
+        Route::prefix('terminology-concepts')->group(function (): void {
+            Route::post('/', [TerminologyController::class, 'storeConcept'])->name('admin.master.terminology_concepts.store');
+            Route::put('/{concept}', [TerminologyController::class, 'updateConcept'])->name('admin.master.terminology_concepts.update');
+            Route::patch('/{concept}/toggle', [TerminologyController::class, 'toggleConcept'])->name('admin.master.terminology_concepts.toggle');
         });
     });
 

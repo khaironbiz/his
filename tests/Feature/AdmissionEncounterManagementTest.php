@@ -400,7 +400,15 @@ it('supports IGD triage workflow and RI bed occupancy, transfer, discharge, and 
         ])
         ->assertSessionHasErrors('patient_id');
 
-    // 5. Transfer Bed 1 -> Bed 2 (Bed 1 -> H Housekeeping, Bed 2 -> O Occupied)
+    // 5. Halaman detail menampilkan modal Transfer Lokasi / Bed & Ganti DPJP untuk kunjungan aktif
+    $this->actingAs($admission)
+        ->withHeader('X-Tenant-Code', $tenant->code)
+        ->get(route('admission.clinical.encounters.show', $riEnc))
+        ->assertOk()
+        ->assertSee('transfer-location-modal-title')
+        ->assertSee('update-dpjp-modal-title');
+
+    // Transfer Bed 1 -> Bed 2 (Bed 1 -> H Housekeeping, Bed 2 -> O Occupied)
     $this->actingAs($admission)
         ->withHeader('X-Tenant-Code', $tenant->code)
         ->post(route('admission.clinical.encounters.transfer-location', $riEnc), [
@@ -454,6 +462,14 @@ it('supports IGD triage workflow and RI bed occupancy, transfer, discharge, and 
 
     $bed2Discharged = TenantContext::run($tenant->id, fn () => Location::query()->findOrFail($fx['bed2']->id));
     expect($bed2Discharged->operational_status)->toBe(FhirLocationOperationalStatus::HOUSEKEEPING);
+
+    // Kunjungan terminal tidak menampilkan modal Transfer Bed maupun Ganti DPJP
+    $this->actingAs($admission)
+        ->withHeader('X-Tenant-Code', $tenant->code)
+        ->get(route('admission.clinical.encounters.show', $riEnc))
+        ->assertOk()
+        ->assertDontSee('transfer-location-modal-title')
+        ->assertDontSee('update-dpjp-modal-title');
 
     $this->actingAs($admission)
         ->withHeader('X-Tenant-Code', $tenant->code)

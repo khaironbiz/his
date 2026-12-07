@@ -37,4 +37,8 @@ Tampilan klinis modern yang bersih, presisi, futuristik, dan nyaman dipakai shif
 - **Server-Rendered First:** HTML awal dirender langsung oleh Blade di FrankenPHP worker (TTFB cepat, hemat memori client).
 - **Micro-Interactions Hemat CPU:** Gunakan transisi CSS ringan (`transition-colors`, `transition-transform duration-150`), hindari animasi berat dan hormati `prefers-reduced-motion`.
 - **Komponen Blade Terpusat (`resources/views/components/ui/`):**
-  `card`, `stat-card`, `badge`, `button`, `input`, `select-async` (autocomplete), `table`, `modal`, `drawer`, `toast`, `alert-clinical`, `command-palette`.
+  `card`, `stat-card`, `badge`, `button`, `input`, `select-async` (autocomplete), `table`, `modal`, `drawer`, `toast`, `sweetalert`, `alert-clinical`, `command-palette`.
+- **Notifikasi Global SweetAlert2 (`<x-ui.sweetalert />` & `window.hisAlert`):**
+  - Bundled lokal via Vite (`sweetalert2`, tanpa CDN eksternal) dengan dukungan otomatis tema **Light/Dark** (*Neo-Medical Minimalism*) dan warna tombol semantik klinis (Emerald=Sukses, Rose=Gagal, Amber=Peringatan, Sky=Info).
+  - Otomatis membaca flash session Laravel (`status`, `success`, `error`, `warning`, `info`) serta error validasi (`$errors`) pada layout utama (`resources/views/layouts/app.blade.php`) dan halaman login (`login.blade.php`).
+  - Menyediakan helper JS global `window.hisAlert` (`success`, `error`, `warning`, `info`, `toast`, `confirm`) untuk aksi interaktif sisi klien.

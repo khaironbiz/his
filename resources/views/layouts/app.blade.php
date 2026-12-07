@@ -244,5 +244,7 @@
         </div>
     </div>
 </div>
+
+<x-ui.sweetalert />
 </body>
 </html>

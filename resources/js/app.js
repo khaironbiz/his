@@ -1,4 +1,5 @@
 import './bootstrap';
+import './sweetalert';
 import Alpine from 'alpinejs';
 
 window.Alpine = Alpine;

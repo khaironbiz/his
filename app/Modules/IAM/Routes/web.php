@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\IAM\Http\Controllers\Admin\PermissionManagementController;
 use App\Modules\IAM\Http\Controllers\Admin\RoleManagementController;
 use App\Modules\IAM\Http\Controllers\Admin\UserManagementController;
 use App\Modules\IAM\Http\Controllers\Auth\LoginController;
@@ -32,5 +33,8 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/users', [UserManagementController::class, 'store'])->name('admin.iam.users.store');
             Route::post('/users/{user}/reset-totp', [UserManagementController::class, 'resetTotp'])->name('admin.iam.users.reset-totp');
             Route::get('/roles', [RoleManagementController::class, 'index'])->name('admin.iam.roles.index');
+            Route::put('/roles/{role}/permissions', [RoleManagementController::class, 'syncPermissions'])->name('admin.iam.roles.permissions.sync');
+            Route::post('/permissions', [PermissionManagementController::class, 'store'])->name('admin.iam.permissions.store');
+            Route::put('/permissions/{permission}', [PermissionManagementController::class, 'update'])->name('admin.iam.permissions.update');
         });
 });
