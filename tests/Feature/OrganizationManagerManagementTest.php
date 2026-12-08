@@ -467,3 +467,59 @@ it('excludes expired organization manager assignments from scoped access and enf
         expect(OrganizationManager::query()->count())->toBe($beforeCount);
     });
 });
+
+it('requires at least 3 characters to search assignable staff and enforces tenant isolation and admin role', function (): void {
+    $tenantA = Tenant::query()->create([
+        'code' => 'RS-OMS-A',
+        'name' => 'RS Search A',
+        'subdomain' => 'rs-oms-a',
+        'is_active' => true,
+    ]);
+    $tenantB = Tenant::query()->create([
+        'code' => 'RS-OMS-B',
+        'name' => 'RS Search B',
+        'subdomain' => 'rs-oms-b',
+        'is_active' => true,
+    ]);
+
+    $adminA = createOrgManagerTestStaff($tenantA, ['admin'], 'admin_oms_a', 'Admin Search A');
+    $nurseA = createOrgManagerTestStaff($tenantA, ['perawat'], 'perawat_citra', 'Ns. Citra Dewi');
+    $inactiveA = createOrgManagerTestStaff($tenantA, ['dokter'], 'dr_citra_off', 'dr. Citra Nonaktif');
+    TenantContext::run($tenantA->id, static function () use ($inactiveA): void {
+        $inactiveA->update(['is_active' => false]);
+    });
+    createOrgManagerTestStaff($tenantB, ['dokter'], 'dr_citra_b', 'dr. Citra Tenant B');
+
+    $orgA = TenantContext::run($tenantA->id, static fn (): Organization => Organization::query()->create([
+        'code' => 'IGD-OMS-A',
+        'name' => 'Instalasi Gawat Darurat A',
+        'type_code' => FhirOrganizationType::DEPT,
+        'is_active' => true,
+    ]));
+
+    // Less than 3 characters returns empty list
+    $this->actingAs($adminA)
+        ->withHeader('X-Tenant-Code', $tenantA->code)
+        ->getJson(route('admin.master.organizations.managers.search-users', [$orgA, 'q' => 'ci']))
+        ->assertOk()
+        ->assertExactJson([
+            'data' => [],
+            'meta' => ['min_length' => 3],
+        ]);
+
+    // 3+ characters returns only active matching users from Tenant A
+    $this->actingAs($adminA)
+        ->withHeader('X-Tenant-Code', $tenantA->code)
+        ->getJson(route('admin.master.organizations.managers.search-users', [$orgA, 'q' => 'cit']))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $nurseA->id)
+        ->assertJsonPath('data.0.username', 'perawat_citra');
+
+    // Non-admin role is forbidden
+    $this->actingAs($nurseA)
+        ->withHeader('X-Tenant-Code', $tenantA->code)
+        ->withSession([ActiveRoleContext::SESSION_KEY => 'perawat'])
+        ->getJson(route('admin.master.organizations.managers.search-users', [$orgA, 'q' => 'cit']))
+        ->assertForbidden();
+});

@@ -45,7 +45,7 @@ Dokumen ini menjelaskan implementasi fitur **Manajemen Manager / Penanggung Jawa
 ## 4. Antarmuka & Route
 
 ### A. Admin RS (`role:admin`)
-- Detail Organisasi (`GET /admin/master/organizations/{organization}`): tabel Manager & Penanggung Jawab Organisasi + drawer Tunjuk/Edit Manager, toggle aktif, dan cabut penugasan (`POST/PUT/PATCH/DELETE /admin/master/organizations/{organization}/managers`).
+- Detail Organisasi (`GET /admin/master/organizations/{organization}`): tabel Manager & Penanggung Jawab Organisasi + drawer Tunjuk/Edit Manager (dengan pencarian async staf/user minimal 3 karakter melalui `GET /admin/master/organizations/{organization}/managers/search-users`), toggle aktif, dan cabut penugasan (`POST/PUT/PATCH/DELETE /admin/master/organizations/{organization}/managers`).
 - Daftar Organisasi (`GET /admin/master/organizations`): kolom ringkasan Manager / PIC utama + jumlah manager aktif.
 
 ### B. Workspace Manager Organisasi (`role:org_manager`, menu *Kelola Organisasi* di `RoleNavigationBuilder`)

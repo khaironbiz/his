@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Master\Services;
 
 use App\Modules\Audit\Contracts\AuditEventLoggerInterface;
+use App\Modules\IAM\Models\User;
 use App\Modules\Master\Domain\DTOs\SaveOrganizationManagerDto;
 use App\Modules\Master\Domain\Events\OrganizationManagerAssigned;
 use App\Modules\Master\Domain\Events\OrganizationManagerRevoked;
@@ -251,5 +252,40 @@ final class OrganizationManagerService
         });
 
         OrganizationManagerRevoked::dispatch($tenantId, $organizationId, $userId, $managerId);
+    }
+
+    /**
+     * Search active staff/users within the current tenant for organization manager assignment.
+     * Returns an empty list unless at least 3 characters are provided.
+     *
+     * @return list<array{id: string, name: string, username: string, email: ?string}>
+     */
+    public function searchAssignableUsers(string $keyword, int $limit = 20): array
+    {
+        $trimmed = trim($keyword);
+        if (mb_strlen($trimmed) < 3) {
+            return [];
+        }
+
+        $pattern = '%'.mb_strtolower($trimmed).'%';
+
+        return User::query()
+            ->where('is_active', true)
+            ->where(static function ($query) use ($pattern): void {
+                $query->whereRaw('LOWER(name) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(username) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(COALESCE(email, \'\')) LIKE ?', [$pattern]);
+            })
+            ->orderBy('name')
+            ->limit($limit)
+            ->get(['id', 'name', 'username', 'email'])
+            ->map(static fn (User $user): array => [
+                'id' => (string) $user->id,
+                'name' => (string) $user->name,
+                'username' => (string) $user->username,
+                'email' => $user->email !== null ? (string) $user->email : null,
+            ])
+            ->values()
+            ->all();
     }
 }

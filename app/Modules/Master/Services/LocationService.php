@@ -7,9 +7,11 @@ namespace App\Modules\Master\Services;
 use App\Modules\Audit\Contracts\AuditEventLoggerInterface;
 use App\Modules\Master\Domain\DTOs\SaveLocationDto;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
+use App\Modules\Master\Domain\Events\LocationUpdated;
 use App\Modules\Master\Models\Location;
 use App\Modules\Master\Models\Organization;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 
 final class LocationService
@@ -114,6 +116,8 @@ final class LocationService
                     'physical_type' => $dto->physicalType->value,
                 ],
             );
+
+            Event::dispatch(new LocationUpdated($location->id));
 
             return $location->refresh()->load(['organization', 'parent']);
         });

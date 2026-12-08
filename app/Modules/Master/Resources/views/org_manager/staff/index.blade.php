@@ -62,7 +62,7 @@
     </x-ui.card>
 
     @if ($organizations->isNotEmpty())
-        <x-ui.drawer open="assignOpen" title="Tugaskan Praktisi ke Unit" subtitle="Menautkan praktisi ke organisasi & layanan kesehatan yang Anda kelola">
+        <x-ui.drawer name="assignOpen" title="Tugaskan Praktisi ke Unit" subtitle="Menautkan praktisi ke organisasi & layanan kesehatan yang Anda kelola">
             <form method="POST" action="{{ route('org_manager.staff.store') }}" class="space-y-4">
                 @csrf
                 <div>

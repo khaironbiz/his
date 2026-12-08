@@ -52,6 +52,7 @@ final class LocationController extends Controller
         $location->load([
             'organization',
             'parent',
+            'serviceLocations.healthcareService.organization',
             'children' => static fn ($query) => $query
                 ->with([
                     'organization',

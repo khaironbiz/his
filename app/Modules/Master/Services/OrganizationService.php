@@ -6,8 +6,10 @@ namespace App\Modules\Master\Services;
 
 use App\Modules\Audit\Contracts\AuditEventLoggerInterface;
 use App\Modules\Master\Domain\DTOs\SaveOrganizationDto;
+use App\Modules\Master\Domain\Events\OrganizationUpdated;
 use App\Modules\Master\Models\Organization;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 
 final class OrganizationService
@@ -99,6 +101,8 @@ final class OrganizationService
                     'type_code' => $dto->type->value,
                 ],
             );
+
+            Event::dispatch(new OrganizationUpdated($organization->id));
 
             return $organization->refresh()->load('parent');
         });

@@ -78,7 +78,7 @@
     </x-ui.card>
 
     @if ($canManageSubOrgs)
-        <x-ui.drawer open="childOpen" title="Tambah Sub-Organisasi" :subtitle="'Unit turunan di bawah ' . $organization->name">
+        <x-ui.drawer name="childOpen" title="Tambah Sub-Organisasi" :subtitle="'Unit turunan di bawah ' . $organization->name">
             <form method="POST" action="{{ route('org_manager.organizations.store') }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="parent_id" value="{{ $organization->id }}">

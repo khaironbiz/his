@@ -21,6 +21,15 @@
         'sat' => 'Sab',
         'sun' => 'Min',
     ];
+    $assignableLocationsJson = $locations->map(static fn ($loc) => [
+        'id' => $loc->id,
+        'code' => $loc->code,
+        'name' => $loc->name,
+        'physical_type' => $loc->physical_type->value,
+        'physical_label' => $loc->physical_type->labelId(),
+        'parent_name' => $loc->parent?->name,
+        'org_name' => $loc->organization?->name,
+    ])->values();
 @endphp
 
 <div
@@ -29,10 +38,15 @@
         isEdit: false,
         formAction: '{{ route('admin.master.healthcare_services.store') }}',
         serviceTypeMap: {{ Illuminate\Support\Js::from($serviceTypeMap) }},
+        allLocations: {{ Illuminate\Support\Js::from($assignableLocationsJson) }},
+        locSearch: '',
         form: {
             code: '{{ old('code', '') }}',
             name: '{{ old('name', '') }}',
             category: '{{ old('category', 'outpatient') }}',
+            queue_prefix: '{{ old('queue_prefix', '') }}',
+            bpjs_poli_code: '{{ old('bpjs_poli_code', '') }}',
+            bpjs_subspesialis_code: '{{ old('bpjs_subspesialis_code', '') }}',
             organization_id: '{{ old('organization_id', '') }}',
             fhir_id: '{{ old('fhir_id', '') }}',
             service_type_code: '{{ old('service_type_code', '') }}',
@@ -53,6 +67,16 @@
         },
         fhirModalOpen: false,
         fhirPreview: '',
+        get filteredLocations() {
+            const q = this.locSearch.trim().toLowerCase();
+            if (!q) return this.allLocations;
+            return this.allLocations.filter(l =>
+                l.code.toLowerCase().includes(q) ||
+                l.name.toLowerCase().includes(q) ||
+                (l.parent_name && l.parent_name.toLowerCase().includes(q)) ||
+                (l.org_name && l.org_name.toLowerCase().includes(q))
+            );
+        },
         applyServiceTypePreset() {
             const preset = this.serviceTypeMap[this.form.service_type_code];
             if (!preset) return;
@@ -64,11 +88,15 @@
         },
         openCreate() {
             this.isEdit = false;
+            this.locSearch = '';
             this.formAction = '{{ route('admin.master.healthcare_services.store') }}';
             this.form = {
                 code: '',
                 name: '',
                 category: 'outpatient',
+                queue_prefix: '',
+                bpjs_poli_code: '',
+                bpjs_subspesialis_code: '',
                 organization_id: '',
                 fhir_id: '',
                 service_type_code: '',
@@ -91,12 +119,16 @@
         },
         openEdit(svc, updateUrl) {
             this.isEdit = true;
+            this.locSearch = '';
             this.formAction = updateUrl;
             const firstSlot = Array.isArray(svc.available_times) && svc.available_times.length > 0 ? svc.available_times[0] : null;
             this.form = {
                 code: svc.code ?? '',
                 name: svc.name ?? '',
                 category: svc.category ?? 'outpatient',
+                queue_prefix: svc.queue_prefix ?? '',
+                bpjs_poli_code: svc.bpjs_poli_code ?? '',
+                bpjs_subspesialis_code: svc.bpjs_subspesialis_code ?? '',
                 organization_id: svc.organization_id ?? '',
                 fhir_id: svc.fhir_id ?? '',
                 service_type_code: svc.service_type_code ?? '',
@@ -127,8 +159,14 @@
         </div>
     @endif
 
+    @if ($errors->any())
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+            {{ $errors->first() }}
+        </div>
+    @endif
+
     {{-- KPI Summary --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
             <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Layanan / Poliklinik</p>
             <p class="mt-1 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{{ $stats['total'] }}</p>
@@ -137,13 +175,17 @@
             <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Layanan Aktif (FHIR active)</p>
             <p class="mt-1 font-mono text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{{ $stats['active'] }}</p>
         </div>
+        <div class="rounded-2xl border {{ $stats['without_location'] > 0 ? 'border-amber-200 bg-amber-50/40 dark:border-amber-500/30 dark:bg-amber-500/5' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/70' }} p-4 shadow-xs">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Belum Punya Lokasi Aktif</p>
+            <p class="mt-1 font-mono text-2xl font-semibold tabular-nums {{ $stats['without_location'] > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white' }}">{{ $stats['without_location'] }}</p>
+        </div>
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
             <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Wajib Janji Temu (appointmentRequired)</p>
             <p class="mt-1 font-mono text-2xl font-semibold tabular-nums text-sky-600 dark:text-cyan-400">{{ $stats['appointment_required'] }}</p>
         </div>
     </div>
 
-    <x-ui.card title="Daftar Layanan Kesehatan (HL7 FHIR R4 HealthcareService)" subtitle="Mendukung providedBy (Organization), location[] (Location), service-category, service-type, specialty SNOMED-CT, dan availableTime">
+    <x-ui.card title="Daftar Layanan Kesehatan (HL7 FHIR R4 HealthcareService)" subtitle="Kelola layanan, pemetaan lokasi fisik (non-bed), jam operasional multi-shift, kode BPJS/antrean, dan payload SATUSEHAT">
         <x-slot:actions>
             <a href="{{ route('admin.master.organizations.index') }}" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
                 Organisasi FHIR
@@ -160,21 +202,35 @@
                 type="text"
                 name="q"
                 value="{{ $search }}"
-                placeholder="Cari kode, nama poli/layanan, atau spesialisasi..."
+                placeholder="Cari kode, nama poli/layanan, spesialisasi, atau kode BPJS..."
                 class="min-h-[38px] w-full flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs sm:max-w-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white"
             >
             <select name="category" class="min-h-[38px] rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
                 <option value="">Semua Kategori Layanan</option>
                 @foreach ($categories as $cat)
                     <option value="{{ $cat->value }}" @selected($selectedCategory === $cat->value)>
-                        {{ $cat->label() }} (HL7 #{{ $cat->fhirCode() }})
+                        {{ $cat->label() }} (#{{ $cat->fhirCode() }})
                     </option>
                 @endforeach
+            </select>
+            <select name="organization_id" class="min-h-[38px] rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                <option value="">Semua Organisasi</option>
+                @foreach ($organizations as $org)
+                    <option value="{{ $org->id }}" @selected($selectedOrganization === $org->id)>
+                        {{ $org->code }} — {{ $org->name }}
+                    </option>
+                @endforeach
+            </select>
+            <select name="status" class="min-h-[38px] rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                <option value="">Semua Status</option>
+                <option value="active" @selected($selectedStatus === 'active')>Aktif</option>
+                <option value="inactive" @selected($selectedStatus === 'inactive')>Nonaktif</option>
+                <option value="no_location" @selected($selectedStatus === 'no_location')>Belum Ada Lokasi</option>
             </select>
             <button type="submit" class="min-h-[38px] cursor-pointer rounded-xl bg-slate-900 px-3.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500">
                 Filter
             </button>
-            @if ($selectedCategory !== '' || $search !== '')
+            @if ($selectedCategory !== '' || $selectedOrganization !== '' || $selectedStatus !== '' || $search !== '')
                 <a href="{{ route('admin.master.healthcare_services.index') }}" class="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
                     Reset
                 </a>
@@ -188,18 +244,24 @@
                         <th class="py-3 pr-4">Kode &amp; Nama Layanan</th>
                         <th class="px-4 py-3">Kategori &amp; Spesialisasi</th>
                         <th class="px-4 py-3">Organisasi (providedBy)</th>
-                        <th class="px-4 py-3">Lokasi Fisik (location[])</th>
-                        <th class="px-4 py-3">Status &amp; FHIR ID</th>
+                        <th class="px-4 py-3">Lokasi Utama &amp; Pemetaan</th>
+                        <th class="px-4 py-3">Status &amp; FHIR</th>
                         <th class="py-3 pl-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200/70 dark:divide-slate-800">
                     @forelse ($services as $svc)
                         @php
+                            $activeMappings = $svc->serviceLocations->where('is_active', true)->values();
+                            $primaryMapping = $activeMappings->firstWhere('is_primary', true) ?? $activeMappings->first();
+                            $otherCount = max(0, $activeMappings->count() - ($primaryMapping ? 1 : 0));
                             $svcPayload = [
                                 'code' => $svc->code,
                                 'name' => $svc->name,
                                 'category' => $svc->category->value,
+                                'queue_prefix' => $svc->queue_prefix,
+                                'bpjs_poli_code' => $svc->bpjs_poli_code,
+                                'bpjs_subspesialis_code' => $svc->bpjs_subspesialis_code,
                                 'organization_id' => $svc->organization_id,
                                 'fhir_id' => $svc->fhir_id,
                                 'service_type_code' => $svc->service_type_code,
@@ -219,19 +281,24 @@
                         <tr>
                             <td class="py-3 pr-4 align-top">
                                 <p class="font-medium text-slate-900 dark:text-white">
-                                    {{ $svc->name }}
+                                    <a href="{{ route('admin.master.healthcare_services.show', $svc) }}" class="hover:text-sky-600 hover:underline dark:hover:text-cyan-400">
+                                        {{ $svc->name }}
+                                    </a>
                                     @if ($svc->appointment_required)
                                         <span class="ml-1 inline-flex items-center rounded-md bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
                                             BOOKING
                                         </span>
                                     @endif
                                 </p>
-                                <p class="font-mono text-xs text-sky-600 dark:text-cyan-400">
-                                    {{ $svc->code }}
-                                    @if ($svc->phone)
-                                        <span class="text-slate-400">• {{ $svc->phone }}</span>
+                                <div class="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                                    <span class="text-sky-600 dark:text-cyan-400">{{ $svc->code }}</span>
+                                    @if ($svc->queue_prefix)
+                                        <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">ANTRE: {{ $svc->queue_prefix }}</span>
                                     @endif
-                                </p>
+                                    @if ($svc->bpjs_poli_code)
+                                        <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">BPJS: {{ $svc->bpjs_poli_code }}</span>
+                                    @endif
+                                </div>
                                 @if ($svc->comment)
                                     <p class="mt-0.5 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">{{ $svc->comment }}</p>
                                 @endif
@@ -240,7 +307,7 @@
                                 <x-ui.badge :variant="$svc->category->badgeVariant()">
                                     {{ $svc->category->label() }}
                                 </x-ui.badge>
-                                @if ($svc->service_type_display || $svc->specialty_display)
+                                @if ($svc->service_type_code || $svc->specialty_code)
                                     <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
                                         @if ($svc->service_type_code)
                                             <span class="font-mono text-[11px] text-slate-400">Type {{ $svc->service_type_code }}:</span> {{ $svc->service_type_display }}
@@ -262,16 +329,24 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 align-top">
-                                @if ($svc->locations->isNotEmpty())
-                                    <div class="flex flex-wrap gap-1">
-                                        @foreach ($svc->locations as $loc)
-                                            <span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                                {{ $loc->name }}
-                                            </span>
-                                        @endforeach
+                                @if ($primaryMapping && $primaryMapping->location)
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-200">
+                                            {{ $primaryMapping->location->name }}
+                                            @if ($primaryMapping->is_primary)
+                                                <span class="rounded bg-sky-600 px-1 text-[9px] font-bold text-white dark:bg-cyan-500 dark:text-slate-950">UTAMA</span>
+                                            @endif
+                                        </span>
+                                        @if ($otherCount > 0)
+                                            <a href="{{ route('admin.master.healthcare_services.show', ['healthcareService' => $svc, 'tab' => 'locations']) }}" class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300">
+                                                +{{ $otherCount }} lokasi
+                                            </a>
+                                        @endif
                                     </div>
                                 @else
-                                    <span class="text-xs text-slate-400">Belum ditautkan</span>
+                                    <a href="{{ route('admin.master.healthcare_services.show', ['healthcareService' => $svc, 'tab' => 'locations']) }}" class="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                                        Belum ada lokasi → Petakan
+                                    </a>
                                 @endif
                             </td>
                             <td class="px-4 py-3 align-top">
@@ -286,6 +361,12 @@
                             </td>
                             <td class="py-3 pl-4 text-right align-top">
                                 <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                    <a
+                                        href="{{ route('admin.master.healthcare_services.show', $svc) }}"
+                                        class="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-cyan-500/40 dark:bg-cyan-500/10 dark:text-cyan-300"
+                                    >
+                                        Detail &amp; Lokasi
+                                    </a>
                                     <button
                                         type="button"
                                         @click="openEdit({{ Illuminate\Support\Js::from($svcPayload) }}, '{{ route('admin.master.healthcare_services.update', $svc) }}')"
@@ -306,9 +387,9 @@
                                     <button
                                         type="button"
                                         @click="fhirPreview = JSON.stringify({{ Illuminate\Support\Js::from($svc->fhir_payload ?? ['resourceType' => 'HealthcareService', 'name' => $svc->name]) }}, null, 2); fhirModalOpen = true"
-                                        class="cursor-pointer rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-mono text-xs font-medium text-sky-700 hover:bg-sky-100 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-300"
+                                        class="cursor-pointer rounded-lg border border-slate-200 px-2.5 py-1 font-mono text-xs font-medium text-slate-600 hover:border-sky-400 hover:text-sky-600 dark:border-slate-700 dark:text-slate-300"
                                     >
-                                        FHIR JSON
+                                        FHIR
                                     </button>
                                 </div>
                             </td>
@@ -327,12 +408,6 @@
 
     {{-- Slide-over Drawer: Tambah / Edit HealthcareService HL7 FHIR --}}
     <x-ui.drawer name="drawerOpen" title="Layanan Kesehatan (HL7 FHIR R4 HealthcareService)">
-        @if ($errors->any())
-            <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-                {{ $errors->first() }}
-            </div>
-        @endif
-
         <form method="POST" :action="formAction" class="space-y-4">
             @csrf
             <template x-if="isEdit">
@@ -357,6 +432,21 @@
             <div>
                 <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Nama Resmi Layanan / Poliklinik *</label>
                 <input name="name" x-model="form.name" required placeholder="mis. Poliklinik Penyakit Dalam" class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400">Prefix Antrean</label>
+                    <input name="queue_prefix" x-model="form.queue_prefix" placeholder="mis. INT" maxlength="12" class="mt-1 block min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-2.5 font-mono text-xs uppercase dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400">Kode Poli BPJS</label>
+                    <input name="bpjs_poli_code" x-model="form.bpjs_poli_code" placeholder="mis. INT" maxlength="16" class="mt-1 block min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-2.5 font-mono text-xs uppercase dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400">Subspesialis BPJS</label>
+                    <input name="bpjs_subspesialis_code" x-model="form.bpjs_subspesialis_code" placeholder="opsional" maxlength="16" class="mt-1 block min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-2.5 font-mono text-xs uppercase dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -403,33 +493,45 @@
                 </div>
             </div>
 
-            {{-- Lokasi Fisik (location[]) --}}
+            {{-- Lokasi Fisik (Non-Bed, searchable) --}}
             <div class="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-                <p class="text-xs font-semibold text-slate-600 dark:text-slate-400">Lokasi Fisik Terkait (FHIR location[])</p>
-                @if ($locations->isNotEmpty())
-                    <div class="max-h-36 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-2.5 dark:border-slate-800">
-                        @foreach ($locations as $loc)
-                            <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                                <input
-                                    type="checkbox"
-                                    name="location_ids[]"
-                                    value="{{ $loc->id }}"
-                                    x-model="form.location_ids"
-                                    class="rounded border-slate-300 text-sky-600"
-                                >
-                                <span class="font-mono text-[11px] text-slate-400">{{ $loc->code }}</span>
-                                <span>{{ $loc->name }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                @else
-                    <p class="text-xs text-slate-500">Belum ada lokasi aktif. Tambahkan di menu Lokasi &amp; Bed terlebih dahulu.</p>
-                @endif
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-semibold text-slate-600 dark:text-slate-400">Lokasi Fisik Terkait (Non-Bed)</p>
+                    <span class="text-[11px] text-slate-400">Detail peran &amp; primary diatur di halaman Detail</span>
+                </div>
+                <input
+                    type="text"
+                    x-model="locSearch"
+                    placeholder="Cari kode/nama ruang, bangsal, atau unit..."
+                    class="block min-h-[36px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white"
+                >
+                <div class="max-h-36 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-2.5 dark:border-slate-800">
+                    <template x-for="loc in filteredLocations" :key="loc.id">
+                        <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                            <input
+                                type="checkbox"
+                                name="location_ids[]"
+                                :value="loc.id"
+                                x-model="form.location_ids"
+                                class="rounded border-slate-300 text-sky-600"
+                            >
+                            <span class="font-mono text-[11px] text-slate-400" x-text="loc.code"></span>
+                            <span class="font-medium" x-text="loc.name"></span>
+                            <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400" x-text="loc.physical_type"></span>
+                        </label>
+                    </template>
+                    <p x-show="filteredLocations.length === 0" class="py-2 text-center text-xs text-slate-400">
+                        Tidak ada lokasi non-bed aktif yang cocok.
+                    </p>
+                </div>
             </div>
 
-            {{-- Jam Operasional (availableTime) --}}
+            {{-- Jam Operasional Cepat --}}
             <div class="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-                <p class="text-xs font-semibold text-slate-600 dark:text-slate-400">Jam Operasional (FHIR availableTime)</p>
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-semibold text-slate-600 dark:text-slate-400">Jam Operasional Awal (FHIR availableTime)</p>
+                    <span class="text-[11px] text-slate-400">Multi-shift tersedia di halaman Detail</span>
+                </div>
                 <div class="flex flex-wrap gap-2">
                     @foreach ($dayOptions as $dayCode => $dayLabel)
                         <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700 dark:text-slate-300">
@@ -479,7 +581,7 @@
             </div>
 
             <x-ui.button type="submit" variant="primary" class="w-full">
-                <span x-text="isEdit ? 'Simpan Perubahan &amp; Perbarui FHIR JSON' : 'Simpan Layanan &amp; Generate FHIR JSON'"></span>
+                <span x-text="isEdit ? 'Simpan Perubahan & Perbarui FHIR JSON' : 'Simpan Layanan & Generate FHIR JSON'"></span>
             </x-ui.button>
         </form>
     </x-ui.drawer>

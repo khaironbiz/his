@@ -63,7 +63,7 @@
     </x-ui.card>
 
     @if ($organizations->isNotEmpty())
-        <x-ui.drawer open="createOpen" title="Tambah Lokasi / Bed Unit" subtitle="Terikat ke organisasi yang berada dalam cakupan kelola Anda">
+        <x-ui.drawer name="createOpen" title="Tambah Lokasi / Bed Unit" subtitle="Terikat ke organisasi yang berada dalam cakupan kelola Anda">
             <form method="POST" action="{{ route('org_manager.locations.store') }}" class="space-y-4">
                 @csrf
                 <div>

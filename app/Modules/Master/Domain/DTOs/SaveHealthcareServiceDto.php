@@ -11,6 +11,7 @@ final readonly class SaveHealthcareServiceDto
     /**
      * @param  list<string>  $locationIds
      * @param  list<array{daysOfWeek: list<string>, allDay: bool, availableStartTime?: string, availableEndTime?: string}>  $availableTimes
+     * @param  list<array{description: string, during?: array{start?: string, end?: string}}>  $notAvailable
      */
     public function __construct(
         public string $code,
@@ -30,5 +31,11 @@ final readonly class SaveHealthcareServiceDto
         public array $locationIds = [],
         public array $availableTimes = [],
         public bool $isActive = true,
+        public ?string $queuePrefix = null,
+        public ?string $bpjsPoliCode = null,
+        public ?string $bpjsSubspesialisCode = null,
+        public array $notAvailable = [],
+        public ?string $availabilityExceptions = null,
+        public bool $syncLocations = true,
     ) {}
 }

@@ -101,7 +101,7 @@
     </x-ui.card>
 
     @if ($locations->isNotEmpty())
-        <x-ui.drawer open="createOpen" title="Tambah Jadwal Praktik Unit" subtitle="Hanya tersedia untuk lokasi milik organisasi kelolaan Anda">
+        <x-ui.drawer name="createOpen" title="Tambah Jadwal Praktik Unit" subtitle="Hanya tersedia untuk lokasi milik organisasi kelolaan Anda">
             <form method="POST" action="{{ route('org_manager.schedules.store') }}" class="space-y-4">
                 @csrf
                 <div>

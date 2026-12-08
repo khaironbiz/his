@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Master\Http\Controllers\Admin\HealthcareServiceController;
+use App\Modules\Master\Http\Controllers\Admin\HealthcareServiceLocationController;
 use App\Modules\Master\Http\Controllers\Admin\LocationController;
 use App\Modules\Master\Http\Controllers\Admin\OrganizationController;
 use App\Modules\Master\Http\Controllers\Admin\OrganizationManagerController;
@@ -38,6 +39,7 @@ Route::middleware(['auth', 'role:admin'])
             Route::put('/{organization}', [OrganizationController::class, 'update'])->name('admin.master.organizations.update');
             Route::get('/{organization}/fhir', [OrganizationController::class, 'fhirJson'])->name('admin.master.organizations.fhir');
 
+            Route::get('/{organization}/managers/search-users', [OrganizationManagerController::class, 'searchUsers'])->name('admin.master.organizations.managers.search-users');
             Route::post('/{organization}/managers', [OrganizationManagerController::class, 'store'])->name('admin.master.organizations.managers.store');
             Route::put('/{organization}/managers/{manager}', [OrganizationManagerController::class, 'update'])->name('admin.master.organizations.managers.update');
             Route::patch('/{organization}/managers/{manager}/toggle', [OrganizationManagerController::class, 'toggle'])->name('admin.master.organizations.managers.toggle');
@@ -47,9 +49,17 @@ Route::middleware(['auth', 'role:admin'])
         Route::prefix('healthcare-services')->group(function (): void {
             Route::get('/', [HealthcareServiceController::class, 'index'])->name('admin.master.healthcare_services.index');
             Route::post('/', [HealthcareServiceController::class, 'store'])->name('admin.master.healthcare_services.store');
+            Route::get('/{healthcareService}', [HealthcareServiceController::class, 'show'])->name('admin.master.healthcare_services.show');
             Route::put('/{healthcareService}', [HealthcareServiceController::class, 'update'])->name('admin.master.healthcare_services.update');
+            Route::put('/{healthcareService}/hours', [HealthcareServiceController::class, 'updateHours'])->name('admin.master.healthcare_services.hours.update');
             Route::patch('/{healthcareService}/toggle', [HealthcareServiceController::class, 'toggle'])->name('admin.master.healthcare_services.toggle');
             Route::get('/{healthcareService}/fhir', [HealthcareServiceController::class, 'fhirJson'])->name('admin.master.healthcare_services.fhir');
+
+            Route::post('/{healthcareService}/locations', [HealthcareServiceLocationController::class, 'store'])->name('admin.master.healthcare_services.locations.store');
+            Route::put('/{healthcareService}/locations/{serviceLocation}', [HealthcareServiceLocationController::class, 'update'])->name('admin.master.healthcare_services.locations.update');
+            Route::patch('/{healthcareService}/locations/{serviceLocation}/primary', [HealthcareServiceLocationController::class, 'setPrimary'])->name('admin.master.healthcare_services.locations.primary');
+            Route::patch('/{healthcareService}/locations/{serviceLocation}/toggle', [HealthcareServiceLocationController::class, 'toggle'])->name('admin.master.healthcare_services.locations.toggle');
+            Route::delete('/{healthcareService}/locations/{serviceLocation}', [HealthcareServiceLocationController::class, 'destroy'])->name('admin.master.healthcare_services.locations.destroy');
         });
 
         Route::prefix('locations')->group(function (): void {

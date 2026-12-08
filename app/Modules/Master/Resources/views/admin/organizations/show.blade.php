@@ -11,6 +11,15 @@
         managerDrawerOpen: {{ $errors->any() && in_array(old('_form_mode'), ['create_manager', 'edit_manager'], true) ? 'true' : 'false' }},
         managerMode: '{{ old('_form_mode', 'create_manager') }}',
         managerAction: '{{ old('_manager_action', route('admin.master.organizations.managers.store', $organization)) }}',
+        userSearchUrl: '{{ route('admin.master.organizations.managers.search-users', $organization) }}',
+        userSearch: {
+            query: @js($selectedManagerUserLabel ?? ''),
+            selectedLabel: @js($selectedManagerUserLabel ?? ''),
+            open: false,
+            loading: false,
+            results: [],
+            timer: null
+        },
         managerForm: {
             user_id: '{{ old('user_id', '') }}',
             role_title: '{{ old('role_title', 'head_of_unit') }}',
@@ -44,6 +53,14 @@
                 is_active: true,
                 notes: ''
             };
+            this.userSearch = {
+                query: '',
+                selectedLabel: '',
+                open: false,
+                loading: false,
+                results: [],
+                timer: null
+            };
             this.managerDrawerOpen = true;
         },
         openEditManager(mgr, updateUrl) {
@@ -64,7 +81,66 @@
                 is_active: Boolean(mgr.is_active),
                 notes: mgr.notes ?? ''
             };
+            const label = mgr.user ? `${mgr.user.name} (${mgr.user.username})` : '';
+            this.userSearch = {
+                query: label,
+                selectedLabel: label,
+                open: false,
+                loading: false,
+                results: [],
+                timer: null
+            };
             this.managerDrawerOpen = true;
+        },
+        onUserSearchInput() {
+            this.managerForm.user_id = '';
+            this.userSearch.selectedLabel = '';
+            if (this.userSearch.timer) {
+                clearTimeout(this.userSearch.timer);
+            }
+            const q = (this.userSearch.query || '').trim();
+            this.userSearch.open = true;
+            if (q.length < 3) {
+                this.userSearch.results = [];
+                this.userSearch.loading = false;
+                return;
+            }
+            this.userSearch.loading = true;
+            this.userSearch.timer = setTimeout(async () => {
+                try {
+                    const res = await fetch(`${this.userSearchUrl}?q=${encodeURIComponent(q)}`, {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    if (!res.ok) {
+                        this.userSearch.results = [];
+                        return;
+                    }
+                    const payload = await res.json();
+                    this.userSearch.results = Array.isArray(payload.data) ? payload.data : [];
+                } catch (e) {
+                    this.userSearch.results = [];
+                } finally {
+                    this.userSearch.loading = false;
+                }
+            }, 250);
+        },
+        selectManagerUser(user) {
+            this.managerForm.user_id = user.id;
+            const label = `${user.name} (${user.username})`;
+            this.userSearch.query = label;
+            this.userSearch.selectedLabel = label;
+            this.userSearch.open = false;
+        },
+        clearManagerUser() {
+            if (this.userSearch.timer) {
+                clearTimeout(this.userSearch.timer);
+            }
+            this.managerForm.user_id = '';
+            this.userSearch.query = '';
+            this.userSearch.selectedLabel = '';
+            this.userSearch.results = [];
+            this.userSearch.loading = false;
+            this.userSearch.open = false;
         },
         editAction: '{{ old('_edit_action', route('admin.master.organizations.update', $organization)) }}',
         editForm: {
@@ -571,7 +647,7 @@
     </x-ui.drawer>
 
     {{-- Drawer Tunjuk / Edit Manager Organisasi --}}
-    <x-ui.drawer open="managerDrawerOpen" title="Tunjuk / Ubah Manager Organisasi" subtitle="Menunjuk staf sebagai penanggung jawab unit & secara otomatis menyinkronkan peran Manager Organisasi (org_manager) serta FHIR Organization.contact">
+    <x-ui.drawer name="managerDrawerOpen" title="Tunjuk / Ubah Manager Organisasi" subtitle="Menunjuk staf sebagai penanggung jawab unit & secara otomatis menyinkronkan peran Manager Organisasi (org_manager) serta FHIR Organization.contact">
         <form method="POST" :action="managerAction" class="space-y-4">
             @csrf
             <template x-if="managerMode === 'edit_manager'">
@@ -580,14 +656,81 @@
             <input type="hidden" name="_form_mode" :value="managerMode">
             <input type="hidden" name="_manager_action" :value="managerAction">
 
-            <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Staf / User RS</label>
-                <select name="user_id" x-model="managerForm.user_id" required class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
-                    <option value="">-- Pilih Staf --</option>
-                    @foreach ($availableUsers as $u)
-                        <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->username }})</option>
-                    @endforeach
-                </select>
+            <div class="relative" @click.outside="userSearch.open = false">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Staf / User RS <span class="font-normal text-slate-400">(ketik min. 3 karakter: nama / username / email)</span>
+                </label>
+                <input type="hidden" name="user_id" x-model="managerForm.user_id" required>
+
+                <div class="relative mt-1">
+                    <input
+                        type="text"
+                        x-model="userSearch.query"
+                        @input="onUserSearchInput()"
+                        @focus="userSearch.open = true"
+                        autocomplete="off"
+                        placeholder="Ketik minimal 3 karakter untuk mencari staf..."
+                        class="block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white pl-3 pr-9 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950/60 dark:text-white"
+                    >
+                    <button
+                        type="button"
+                        x-show="userSearch.query"
+                        @click="clearManagerUser()"
+                        title="Hapus pilihan"
+                        class="absolute inset-y-0 right-2.5 flex cursor-pointer items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >✕</button>
+                </div>
+
+                <div
+                    x-show="userSearch.open && !managerForm.user_id"
+                    x-cloak
+                    class="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                >
+                    <template x-if="(userSearch.query || '').trim().length < 3">
+                        <div class="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                            Ketik minimal 3 karakter untuk menampilkan daftar staf / user RS...
+                        </div>
+                    </template>
+
+                    <template x-if="userSearch.loading">
+                        <div class="px-3 py-2.5 text-xs text-sky-600 dark:text-cyan-400">
+                            Mencari staf aktif...
+                        </div>
+                    </template>
+
+                    <template x-if="!userSearch.loading && (userSearch.query || '').trim().length >= 3 && userSearch.results.length === 0">
+                        <div class="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                            Tidak ada staf aktif yang cocok dengan kata kunci tersebut.
+                        </div>
+                    </template>
+
+                    <template x-for="u in userSearch.results" :key="u.id">
+                        <button
+                            type="button"
+                            @click="selectManagerUser(u)"
+                            class="flex w-full cursor-pointer flex-col border-b border-slate-100 px-3 py-2 text-left text-xs last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/70"
+                        >
+                            <span class="font-semibold text-slate-900 dark:text-white" x-text="u.name"></span>
+                            <span class="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                <span x-text="u.username"></span>
+                                <template x-if="u.email">
+                                    <span> • <span x-text="u.email"></span></span>
+                                </template>
+                            </span>
+                        </button>
+                    </template>
+                </div>
+
+                <template x-if="managerForm.user_id && userSearch.selectedLabel">
+                    <p class="mt-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        Staf terpilih: <span x-text="userSearch.selectedLabel"></span>
+                    </p>
+                </template>
+                <template x-if="!managerForm.user_id && (userSearch.query || '').trim().length >= 3 && !userSearch.loading">
+                    <p class="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                        Pilih salah satu staf dari daftar hasil pencarian di atas.
+                    </p>
+                </template>
                 @error('user_id') <p class="mt-1 text-xs text-rose-500">{{ $message }}</p> @enderror
             </div>
 
@@ -668,7 +811,7 @@
                 <textarea name="notes" x-model="managerForm.notes" rows="2" placeholder="mis. SK Direktur No. 123/RS/2026" class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white"></textarea>
             </div>
 
-            <x-ui.button type="submit" variant="primary" class="w-full">
+            <x-ui.button type="submit" variant="primary" class="w-full" x-bind:disabled="!managerForm.user_id">
                 Simpan Penugasan Manager
             </x-ui.button>
         </form>

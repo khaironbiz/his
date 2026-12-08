@@ -60,16 +60,22 @@ final class OrganizationController extends Controller
             $cursor = $cursor->parent()->first();
         }
 
+        $oldUserId = old('user_id');
+        $selectedManagerUserLabel = '';
+        if (is_string($oldUserId) && $oldUserId !== '') {
+            $selectedUser = User::query()->find($oldUserId, ['id', 'name', 'username']);
+            if ($selectedUser !== null) {
+                $selectedManagerUserLabel = sprintf('%s (%s)', $selectedUser->name, $selectedUser->username);
+            }
+        }
+
         return view('master::admin.organizations.show', [
             'organization' => $organization,
             'ancestors' => $ancestors,
             'allOrganizations' => Organization::query()->orderBy('code')->get(['id', 'code', 'name']),
             'types' => FhirOrganizationType::cases(),
             'managerRoles' => OrganizationManagerRole::cases(),
-            'availableUsers' => User::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(['id', 'name', 'username', 'email']),
+            'selectedManagerUserLabel' => $selectedManagerUserLabel,
         ]);
     }
 

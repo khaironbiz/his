@@ -9,6 +9,7 @@ use App\Modules\Master\Http\Requests\StoreOrganizationManagerRequest;
 use App\Modules\Master\Models\Organization;
 use App\Modules\Master\Models\OrganizationManager;
 use App\Modules\Master\Services\OrganizationManagerService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -17,6 +18,23 @@ final class OrganizationManagerController extends Controller
     public function __construct(
         private readonly OrganizationManagerService $managerService,
     ) {}
+
+    public function searchUsers(Request $request, Organization $organization): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+
+        if (mb_strlen($q) < 3) {
+            return response()->json([
+                'data' => [],
+                'meta' => ['min_length' => 3],
+            ]);
+        }
+
+        return response()->json([
+            'data' => $this->managerService->searchAssignableUsers($q, 20),
+            'meta' => ['min_length' => 3],
+        ]);
+    }
 
     public function store(StoreOrganizationManagerRequest $request, Organization $organization): RedirectResponse
     {

@@ -29,15 +29,25 @@ final class FhirHealthcareServicePayloadBuilder
             ? 'http://sys-ids.kemkes.go.id/healthcare-service/'.$tenant->satusehat_org_id
             : 'urn:oid:his:healthcare-service:'.($tenant?->code ?? 'default');
 
+        $identifiers = [
+            [
+                'use' => 'official',
+                'system' => $serviceNamespace,
+                'value' => strtoupper($dto->code),
+            ],
+        ];
+
+        if ($dto->bpjsPoliCode) {
+            $identifiers[] = [
+                'use' => 'secondary',
+                'system' => 'urn:oid:bpjs:poli',
+                'value' => strtoupper($dto->bpjsPoliCode),
+            ];
+        }
+
         $payload = [
             'resourceType' => 'HealthcareService',
-            'identifier' => [
-                [
-                    'use' => 'official',
-                    'system' => $serviceNamespace,
-                    'value' => strtoupper($dto->code),
-                ],
-            ],
+            'identifier' => $identifiers,
             'active' => $dto->isActive,
         ];
 
@@ -157,6 +167,34 @@ final class FhirHealthcareServicePayloadBuilder
                 },
                 $dto->availableTimes,
             ));
+        }
+
+        if ($dto->notAvailable !== []) {
+            $payload['notAvailable'] = array_values(array_map(
+                static function (array $entry): array {
+                    $item = [
+                        'description' => $entry['description'],
+                    ];
+
+                    $during = [];
+                    if (! empty($entry['during']['start'])) {
+                        $during['start'] = $entry['during']['start'];
+                    }
+                    if (! empty($entry['during']['end'])) {
+                        $during['end'] = $entry['during']['end'];
+                    }
+                    if ($during !== []) {
+                        $item['during'] = $during;
+                    }
+
+                    return $item;
+                },
+                $dto->notAvailable,
+            ));
+        }
+
+        if ($dto->availabilityExceptions) {
+            $payload['availabilityExceptions'] = $dto->availabilityExceptions;
         }
 
         return $payload;

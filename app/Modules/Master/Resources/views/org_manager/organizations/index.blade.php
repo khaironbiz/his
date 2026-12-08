@@ -93,7 +93,7 @@
     </x-ui.card>
 
     @if ($subOrgManagedIds !== [])
-        <x-ui.drawer open="createOpen" title="Tambah Sub-Organisasi" subtitle="Membuat unit turunan di bawah organisasi yang Anda kelola">
+        <x-ui.drawer name="createOpen" title="Tambah Sub-Organisasi" subtitle="Membuat unit turunan di bawah organisasi yang Anda kelola">
             <form method="POST" action="{{ route('org_manager.organizations.store') }}" class="space-y-4">
                 @csrf
                 <div>

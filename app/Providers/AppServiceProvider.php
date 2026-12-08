@@ -21,9 +21,12 @@ use App\Modules\Master\Contracts\EncounterMasterLookupInterface;
 use App\Modules\Master\Contracts\KfaSubstanceCatalogInterface;
 use App\Modules\Master\Contracts\OrganizationScopeInterface;
 use App\Modules\Master\Contracts\PractitionerLookupInterface;
+use App\Modules\Master\Domain\Events\LocationUpdated;
 use App\Modules\Master\Domain\Events\OrganizationManagerAssigned;
 use App\Modules\Master\Domain\Events\OrganizationManagerRevoked;
+use App\Modules\Master\Domain\Events\OrganizationUpdated;
 use App\Modules\Master\Listeners\SyncBedStatusOnEncounterEvents;
+use App\Modules\Master\Listeners\SyncHealthcareServiceFhirOnMasterChanged;
 use App\Modules\Master\Listeners\SyncScheduleSlotOnAppointmentEvents;
 use App\Modules\Master\Services\EncounterMasterLookupService;
 use App\Modules\Master\Services\KfaSubstanceService;
@@ -81,5 +84,8 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(OrganizationManagerAssigned::class, [SyncOrgManagerRoleOnOrganizationManagerChanged::class, 'handleAssigned']);
         Event::listen(OrganizationManagerRevoked::class, [SyncOrgManagerRoleOnOrganizationManagerChanged::class, 'handleRevoked']);
+
+        Event::listen(LocationUpdated::class, [SyncHealthcareServiceFhirOnMasterChanged::class, 'handleLocationUpdated']);
+        Event::listen(OrganizationUpdated::class, [SyncHealthcareServiceFhirOnMasterChanged::class, 'handleOrganizationUpdated']);
     }
 }

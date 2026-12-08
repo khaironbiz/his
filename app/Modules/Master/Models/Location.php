@@ -68,6 +68,27 @@ class Location extends BaseTenantModel
             SchemaTable::name('master.healthcare_service_locations'),
             'location_id',
             'healthcare_service_id',
-        )->withTimestamps();
+        )
+            ->withPivot([
+                'id',
+                'location_role',
+                'is_primary',
+                'is_active',
+                'sort_order',
+                'effective_from',
+                'effective_to',
+                'notes',
+            ])
+            ->withTimestamps();
+    }
+
+    /**
+     * @return HasMany<HealthcareServiceLocation, $this>
+     */
+    public function serviceLocations(): HasMany
+    {
+        return $this->hasMany(HealthcareServiceLocation::class, 'location_id')
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order');
     }
 }

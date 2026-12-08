@@ -21,6 +21,9 @@ class HealthcareService extends BaseTenantModel
         'code',
         'name',
         'category',
+        'queue_prefix',
+        'bpjs_poli_code',
+        'bpjs_subspesialis_code',
         'fhir_id',
         'service_type_code',
         'service_type_display',
@@ -32,6 +35,8 @@ class HealthcareService extends BaseTenantModel
         'email',
         'appointment_required',
         'available_times',
+        'not_available',
+        'availability_exceptions',
         'fhir_payload',
         'is_active',
     ];
@@ -42,6 +47,7 @@ class HealthcareService extends BaseTenantModel
             'category' => FhirHealthcareServiceCategory::class,
             'appointment_required' => 'boolean',
             'available_times' => 'array',
+            'not_available' => 'array',
             'fhir_payload' => 'array',
             'is_active' => 'boolean',
         ];
@@ -65,7 +71,37 @@ class HealthcareService extends BaseTenantModel
             SchemaTable::name('master.healthcare_service_locations'),
             'healthcare_service_id',
             'location_id',
-        )->withTimestamps();
+        )
+            ->withPivot([
+                'id',
+                'location_role',
+                'is_primary',
+                'is_active',
+                'sort_order',
+                'effective_from',
+                'effective_to',
+                'notes',
+            ])
+            ->withTimestamps();
+    }
+
+    /**
+     * @return HasMany<HealthcareServiceLocation, $this>
+     */
+    public function serviceLocations(): HasMany
+    {
+        return $this->hasMany(HealthcareServiceLocation::class, 'healthcare_service_id')
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order')
+            ->orderBy('created_at');
+    }
+
+    /**
+     * @return HasMany<HealthcareServiceLocation, $this>
+     */
+    public function activeServiceLocations(): HasMany
+    {
+        return $this->serviceLocations()->currentlyEffective();
     }
 
     /**

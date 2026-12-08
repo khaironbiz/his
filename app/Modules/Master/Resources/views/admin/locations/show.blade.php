@@ -193,6 +193,63 @@
         </dl>
     </x-ui.card>
 
+    {{-- Layanan Kesehatan yang Beroperasi di Lokasi Ini (Reverse Lookup) --}}
+    <x-ui.card
+        :title="'Layanan Kesehatan di Lokasi Ini (' . $location->serviceLocations->count() . ')'"
+        subtitle="Daftar HealthcareService yang dipetakan ke lokasi fisik ini (healthcare_service_locations)"
+    >
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
+                <thead class="text-xs uppercase text-slate-500 dark:text-slate-400">
+                    <tr>
+                        <th class="py-2.5 pr-4">Layanan Kesehatan</th>
+                        <th class="px-4 py-2.5">Peran Ruang</th>
+                        <th class="px-4 py-2.5">Status Pemetaan</th>
+                        <th class="py-2.5 pl-4 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200/70 dark:divide-slate-800">
+                    @forelse ($location->serviceLocations as $sl)
+                        <tr>
+                            <td class="py-2.5 pr-4">
+                                @if ($sl->healthcareService)
+                                    <a href="{{ route('admin.master.healthcare_services.show', $sl->healthcareService) }}" class="font-medium text-slate-900 hover:text-sky-600 hover:underline dark:text-white dark:hover:text-cyan-400">
+                                        {{ $sl->healthcareService->name }}
+                                    </a>
+                                    @if ($sl->is_primary)
+                                        <span class="ml-1 rounded bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white dark:bg-cyan-500 dark:text-slate-950">UTAMA</span>
+                                    @endif
+                                    <p class="font-mono text-xs text-slate-500">{{ $sl->healthcareService->code }} • {{ $sl->healthcareService->organization?->name ?? 'Tenant RS' }}</p>
+                                @else
+                                    <span class="text-slate-400">-</span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-2.5">
+                                <x-ui.badge :variant="$sl->location_role->badgeVariant()">{{ $sl->location_role->label() }}</x-ui.badge>
+                            </td>
+                            <td class="px-4 py-2.5">
+                                <x-ui.badge :variant="$sl->is_active ? 'verified' : 'neutral'">{{ $sl->is_active ? 'ACTIVE' : 'INACTIVE' }}</x-ui.badge>
+                            </td>
+                            <td class="py-2.5 pl-4 text-right">
+                                @if ($sl->healthcareService)
+                                    <a href="{{ route('admin.master.healthcare_services.show', ['healthcareService' => $sl->healthcareService, 'tab' => 'locations']) }}" class="text-xs font-medium text-sky-600 hover:underline dark:text-cyan-400">
+                                        Kelola Pemetaan →
+                                    </a>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                                Belum ada layanan kesehatan yang dipetakan ke lokasi ini.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </x-ui.card>
+
     {{-- Daftar Location Child (Sub-Lokasi) --}}
     <x-ui.card
         :title="'Location Child / Sub-Lokasi (' . $location->children->count() . ')'"
