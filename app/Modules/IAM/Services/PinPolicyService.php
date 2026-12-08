@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\IAM\Services;
 
+use App\Modules\Master\Contracts\TenantSettingsInterface;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -20,9 +21,22 @@ final class PinPolicyService
         '123456', '654321', '123123', '112233', '121212', '102030', '010203', '12345678',
     ];
 
+    public function __construct(
+        private readonly ?TenantSettingsInterface $tenantSettings = null,
+    ) {}
+
+    public function minLength(): int
+    {
+        $fallback = (int) config('his.auth.pin_min_length', 6);
+
+        return $this->tenantSettings !== null
+            ? max(6, min(12, $this->tenantSettings->getInt('security.pin_min_length', $fallback)))
+            : max(6, min(12, $fallback));
+    }
+
     public function isStrong(string $pin): bool
     {
-        $minLength = (int) config('his.auth.pin_min_length', 6);
+        $minLength = $this->minLength();
 
         if (! preg_match('/^\d{'.$minLength.',12}$/', $pin)) {
             return false;
@@ -47,8 +61,10 @@ final class PinPolicyService
     public function assertStrong(string $pin, string $field = 'pin'): void
     {
         if (! $this->isStrong($pin)) {
+            $minLength = $this->minLength();
+
             throw ValidationException::withMessages([
-                $field => 'PIN harus minimal 6 digit angka dan tidak boleh menggunakan pola lemah (mis. 123456 atau angka berulang).',
+                $field => "PIN harus minimal {$minLength} digit angka dan tidak boleh menggunakan pola lemah (mis. 123456 atau angka berulang).",
             ]);
         }
     }

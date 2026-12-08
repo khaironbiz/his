@@ -8,6 +8,7 @@ use App\Modules\Audit\Contracts\AuditEventLoggerInterface;
 use App\Modules\Master\Domain\DTOs\SaveHealthcareServiceDto;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
 use App\Modules\Master\Domain\Enums\HealthcareServiceLocationRole;
+use App\Modules\Master\Domain\Events\HealthcareServiceUpdated;
 use App\Modules\Master\Models\HealthcareService;
 use App\Modules\Master\Models\HealthcareServiceLocation;
 use App\Modules\Master\Models\Location;
@@ -142,6 +143,8 @@ final class HealthcareServiceService
                 ],
             );
 
+            event(new HealthcareServiceUpdated($service->id, (string) $service->tenant_id));
+
             return $service->refresh()->load(['organization', 'locations', 'serviceLocations.location']);
         });
     }
@@ -180,6 +183,8 @@ final class HealthcareServiceService
                 ],
             );
 
+            event(new HealthcareServiceUpdated($service->id, (string) $service->tenant_id));
+
             return $service->refresh()->load(['organization', 'locations', 'serviceLocations.location']);
         });
     }
@@ -211,6 +216,8 @@ final class HealthcareServiceService
                     'is_active' => $nextActive,
                 ],
             );
+
+            event(new HealthcareServiceUpdated($service->id, (string) $service->tenant_id));
 
             return $service->refresh()->load(['organization', 'locations', 'serviceLocations.location']);
         });

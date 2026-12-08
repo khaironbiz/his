@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Master\Services;
 
+use App\Modules\Master\Contracts\DocumentSequenceGeneratorInterface;
 use App\Modules\Master\Contracts\EncounterMasterLookupInterface;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
@@ -12,15 +13,15 @@ use App\Modules\Master\Models\Organization;
 use App\Modules\Master\Models\Payer;
 use App\Modules\Master\Models\Practitioner;
 use App\Modules\Master\Models\ScheduleSlot;
-use App\Shared\Support\SchemaTable;
-use App\Shared\Support\TenantContext;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class EncounterMasterLookupService implements EncounterMasterLookupInterface
 {
+    public function __construct(
+        private readonly DocumentSequenceGeneratorInterface $sequenceGenerator,
+    ) {}
+
     public function listActivePractitioners(): Collection
     {
         return Practitioner::query()
@@ -183,43 +184,10 @@ final class EncounterMasterLookupService implements EncounterMasterLookupInterfa
 
     public function nextDocumentSequence(string $docType, string $prefix, int $padding = 4): string
     {
-        $tenantId = (string) TenantContext::id();
-        $now = now();
-        $year = (int) $now->format('Y');
-        $month = (int) $now->format('n');
-        $table = SchemaTable::name('master.document_sequences');
-
-        $existing = DB::table($table)
-            ->where('tenant_id', $tenantId)
-            ->where('doc_type', $docType)
-            ->where('year', $year)
-            ->where('month', $month)
-            ->lockForUpdate()
-            ->first();
-
-        if ($existing === null) {
-            $nextNumber = 1;
-            DB::table($table)->insert([
-                'id' => (string) Str::uuid(),
-                'tenant_id' => $tenantId,
-                'doc_type' => $docType,
-                'year' => $year,
-                'month' => $month,
-                'prefix' => mb_substr($prefix, 0, 24),
-                'last_number' => $nextNumber,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-        } else {
-            $nextNumber = ((int) $existing->last_number) + 1;
-            DB::table($table)
-                ->where('id', $existing->id)
-                ->update([
-                    'last_number' => $nextNumber,
-                    'updated_at' => $now,
-                ]);
-        }
-
-        return $prefix.str_pad((string) $nextNumber, $padding, '0', STR_PAD_LEFT);
+        return $this->sequenceGenerator->next(
+            docType: $docType,
+            defaultPrefix: $prefix,
+            padding: $padding,
+        );
     }
 }

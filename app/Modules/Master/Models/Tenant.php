@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Master\Models;
 
+use App\Modules\Master\Contracts\TenantSettingsInterface;
 use App\Shared\Models\BaseGlobalModel;
+use App\Shared\Support\TenantContext;
 
 /**
  * Global Hospital Tenant registry (`master.tenants`).
@@ -50,11 +52,18 @@ class Tenant extends BaseGlobalModel
     }
 
     /**
-     * Retrieve UI default theme for this tenant, falling back to global config.
+     * Retrieve UI default theme for this tenant, preferring `master.tenant_settings`
+     * with fallback to legacy `master.tenants.settings` and global config.
      */
     public function defaultTheme(): string
     {
-        return (string) data_get($this->settings, 'ui.default_theme', config('his.ui.default_theme', 'light'));
+        $fallback = (string) data_get($this->settings, 'ui.default_theme', config('his.ui.default_theme', 'light'));
+
+        if ($this->exists && $this->id !== null && TenantContext::id() === $this->id && app()->bound(TenantSettingsInterface::class)) {
+            return app(TenantSettingsInterface::class)->getString('ui.default_theme', $fallback, $this->id);
+        }
+
+        return $fallback;
     }
 
     /**
@@ -62,10 +71,16 @@ class Tenant extends BaseGlobalModel
      */
     public function allowsUserThemeToggle(): bool
     {
-        return (bool) data_get(
+        $fallback = (bool) data_get(
             $this->settings,
             'ui.allow_user_theme_toggle',
             config('his.ui.allow_user_theme_toggle', true),
         );
+
+        if ($this->exists && $this->id !== null && TenantContext::id() === $this->id && app()->bound(TenantSettingsInterface::class)) {
+            return app(TenantSettingsInterface::class)->getBool('ui.allow_user_theme_toggle', $fallback, $this->id);
+        }
+
+        return $fallback;
     }
 }

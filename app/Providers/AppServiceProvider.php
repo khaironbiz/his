@@ -17,21 +17,28 @@ use App\Modules\Clinical\Domain\Events\EncounterLocationAssigned;
 use App\Modules\Clinical\Domain\Events\EncounterLocationTransferred;
 use App\Modules\Clinical\Services\PatientAllergyChecker;
 use App\Modules\IAM\Listeners\SyncOrgManagerRoleOnOrganizationManagerChanged;
+use App\Modules\Master\Contracts\DocumentSequenceGeneratorInterface;
 use App\Modules\Master\Contracts\EncounterMasterLookupInterface;
 use App\Modules\Master\Contracts\KfaSubstanceCatalogInterface;
 use App\Modules\Master\Contracts\OrganizationScopeInterface;
 use App\Modules\Master\Contracts\PractitionerLookupInterface;
+use App\Modules\Master\Contracts\TenantSettingsInterface;
+use App\Modules\Master\Domain\Events\HealthcareServiceUpdated;
 use App\Modules\Master\Domain\Events\LocationUpdated;
 use App\Modules\Master\Domain\Events\OrganizationManagerAssigned;
 use App\Modules\Master\Domain\Events\OrganizationManagerRevoked;
 use App\Modules\Master\Domain\Events\OrganizationUpdated;
+use App\Modules\Master\Domain\Events\PractitionerUpdated;
 use App\Modules\Master\Listeners\SyncBedStatusOnEncounterEvents;
 use App\Modules\Master\Listeners\SyncHealthcareServiceFhirOnMasterChanged;
+use App\Modules\Master\Listeners\SyncPractitionerRoleFhirOnMasterChanged;
 use App\Modules\Master\Listeners\SyncScheduleSlotOnAppointmentEvents;
+use App\Modules\Master\Services\DocumentSequenceService;
 use App\Modules\Master\Services\EncounterMasterLookupService;
 use App\Modules\Master\Services\KfaSubstanceService;
 use App\Modules\Master\Services\OrganizationScopeService;
 use App\Modules\Master\Services\PractitionerLookupService;
+use App\Modules\Master\Services\TenantSettingService;
 use App\Modules\Patient\Contracts\PatientLookupInterface;
 use App\Modules\Patient\Services\PatientLookupService;
 use App\Modules\Pharmacy\Contracts\MedicationCatalogReaderInterface;
@@ -61,9 +68,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(VendorReaderInterface::class, VendorService::class);
         $this->app->singleton(MedicationCatalogReaderInterface::class, MedicationCatalogService::class);
         $this->app->singleton(KfaSubstanceCatalogInterface::class, KfaSubstanceService::class);
+        $this->app->singleton(DocumentSequenceGeneratorInterface::class, DocumentSequenceService::class);
         $this->app->singleton(EncounterMasterLookupInterface::class, EncounterMasterLookupService::class);
         $this->app->singleton(PractitionerLookupInterface::class, PractitionerLookupService::class);
         $this->app->singleton(OrganizationScopeInterface::class, OrganizationScopeService::class);
+        $this->app->singleton(TenantSettingsInterface::class, TenantSettingService::class);
         $this->app->singleton(PatientLookupInterface::class, PatientLookupService::class);
     }
 
@@ -87,5 +96,10 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(LocationUpdated::class, [SyncHealthcareServiceFhirOnMasterChanged::class, 'handleLocationUpdated']);
         Event::listen(OrganizationUpdated::class, [SyncHealthcareServiceFhirOnMasterChanged::class, 'handleOrganizationUpdated']);
+
+        Event::listen(PractitionerUpdated::class, [SyncPractitionerRoleFhirOnMasterChanged::class, 'handlePractitionerUpdated']);
+        Event::listen(OrganizationUpdated::class, [SyncPractitionerRoleFhirOnMasterChanged::class, 'handleOrganizationUpdated']);
+        Event::listen(HealthcareServiceUpdated::class, [SyncPractitionerRoleFhirOnMasterChanged::class, 'handleHealthcareServiceUpdated']);
+        Event::listen(LocationUpdated::class, [SyncPractitionerRoleFhirOnMasterChanged::class, 'handleLocationUpdated']);
     }
 }

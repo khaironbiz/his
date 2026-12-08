@@ -70,9 +70,9 @@ it('seeds Gudang Farmasi, Gudang Umum, and Gudang Gizi roles and enforces strict
         $guGroups = array_column(RoleNavigationBuilder::forUser($guUser), 'group');
         $ggGroups = array_column(RoleNavigationBuilder::forUser($ggUser), 'group');
 
-        expect($gfGroups)->toContain('Gudang Farmasi')->not->toContain('Gudang Umum')->not->toContain('Gudang Gizi')
-            ->and($guGroups)->toContain('Gudang Umum')->not->toContain('Gudang Farmasi')
-            ->and($ggGroups)->toContain('Gudang Gizi')->not->toContain('Gudang Farmasi');
+        expect($gfGroups)->toContain('Stok & Transaksi', 'Master Logistik')->not->toContain('Gudang Umum')->not->toContain('Gudang Gizi')
+            ->and($guGroups)->toContain('Gudang Umum')->not->toContain('Stok & Transaksi')->not->toContain('Master Logistik')
+            ->and($ggGroups)->toContain('Gudang Gizi')->not->toContain('Stok & Transaksi')->not->toContain('Master Logistik');
     });
 });
 

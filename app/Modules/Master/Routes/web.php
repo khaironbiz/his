@@ -2,14 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Modules\Master\Http\Controllers\Admin\DocumentSequenceController;
 use App\Modules\Master\Http\Controllers\Admin\HealthcareServiceController;
 use App\Modules\Master\Http\Controllers\Admin\HealthcareServiceLocationController;
 use App\Modules\Master\Http\Controllers\Admin\LocationController;
 use App\Modules\Master\Http\Controllers\Admin\OrganizationController;
 use App\Modules\Master\Http\Controllers\Admin\OrganizationManagerController;
 use App\Modules\Master\Http\Controllers\Admin\PayerController;
+use App\Modules\Master\Http\Controllers\Admin\PractitionerController;
+use App\Modules\Master\Http\Controllers\Admin\PractitionerRoleController;
 use App\Modules\Master\Http\Controllers\Admin\ProfessionController;
 use App\Modules\Master\Http\Controllers\Admin\ScheduleSlotController;
+use App\Modules\Master\Http\Controllers\Admin\TenantSettingController;
 use App\Modules\Master\Http\Controllers\Admin\TerminologyController;
 use App\Modules\Master\Http\Controllers\KfaSubstanceController;
 use App\Modules\Master\Http\Controllers\OrgManager\LocationController as OrgManagerLocationController;
@@ -30,6 +34,24 @@ Route::middleware(['auth', 'role:admin'])
             Route::put('/{profession}', [ProfessionController::class, 'update'])->name('admin.master.professions.update');
             Route::patch('/{profession}/toggle', [ProfessionController::class, 'toggle'])->name('admin.master.professions.toggle');
             Route::delete('/{profession}', [ProfessionController::class, 'destroy'])->name('admin.master.professions.destroy');
+        });
+
+        Route::prefix('practitioners')->group(function (): void {
+            Route::get('/', [PractitionerController::class, 'index'])->name('admin.master.practitioners.index');
+            Route::post('/', [PractitionerController::class, 'store'])->name('admin.master.practitioners.store');
+            Route::get('/search-users', [PractitionerController::class, 'searchUsers'])->name('admin.master.practitioners.search-users');
+            Route::get('/{practitioner}', [PractitionerController::class, 'show'])->name('admin.master.practitioners.show');
+            Route::put('/{practitioner}', [PractitionerController::class, 'update'])->name('admin.master.practitioners.update');
+            Route::patch('/{practitioner}/toggle', [PractitionerController::class, 'toggle'])->name('admin.master.practitioners.toggle');
+            Route::put('/{practitioner}/link-user', [PractitionerController::class, 'linkUser'])->name('admin.master.practitioners.link-user');
+            Route::get('/{practitioner}/fhir', [PractitionerController::class, 'fhirJson'])->name('admin.master.practitioners.fhir');
+
+            Route::post('/{practitioner}/roles', [PractitionerRoleController::class, 'store'])->name('admin.master.practitioners.roles.store');
+            Route::put('/{practitioner}/roles/{practitionerRole}', [PractitionerRoleController::class, 'update'])->name('admin.master.practitioners.roles.update');
+            Route::patch('/{practitioner}/roles/{practitionerRole}/primary', [PractitionerRoleController::class, 'setPrimary'])->name('admin.master.practitioners.roles.primary');
+            Route::patch('/{practitioner}/roles/{practitionerRole}/toggle', [PractitionerRoleController::class, 'toggle'])->name('admin.master.practitioners.roles.toggle');
+            Route::delete('/{practitioner}/roles/{practitionerRole}', [PractitionerRoleController::class, 'destroy'])->name('admin.master.practitioners.roles.destroy');
+            Route::get('/{practitioner}/roles/{practitionerRole}/fhir', [PractitionerRoleController::class, 'fhirJson'])->name('admin.master.practitioners.roles.fhir');
         });
 
         Route::prefix('organizations')->group(function (): void {
@@ -109,6 +131,19 @@ Route::middleware(['auth', 'role:admin'])
             Route::post('/', [TerminologyController::class, 'storeConcept'])->name('admin.master.terminology_concepts.store');
             Route::put('/{concept}', [TerminologyController::class, 'updateConcept'])->name('admin.master.terminology_concepts.update');
             Route::patch('/{concept}/toggle', [TerminologyController::class, 'toggleConcept'])->name('admin.master.terminology_concepts.toggle');
+        });
+
+        Route::prefix('document-sequences')->group(function (): void {
+            Route::get('/', [DocumentSequenceController::class, 'index'])->name('admin.master.document_sequences.index');
+            Route::post('/', [DocumentSequenceController::class, 'store'])->name('admin.master.document_sequences.store');
+            Route::put('/{documentSequence}', [DocumentSequenceController::class, 'update'])->name('admin.master.document_sequences.update');
+            Route::delete('/{documentSequence}', [DocumentSequenceController::class, 'destroy'])->name('admin.master.document_sequences.destroy');
+        });
+
+        Route::prefix('settings')->group(function (): void {
+            Route::get('/', [TenantSettingController::class, 'index'])->name('admin.master.settings.index');
+            Route::put('/{group}', [TenantSettingController::class, 'updateGroup'])->name('admin.master.settings.update-group');
+            Route::post('/{group}/reset', [TenantSettingController::class, 'resetGroup'])->name('admin.master.settings.reset-group');
         });
     });
 

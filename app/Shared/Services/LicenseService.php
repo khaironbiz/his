@@ -646,6 +646,9 @@ final class LicenseService
         TenantSetting::query()->updateOrCreate(
             ['key' => self::SETTING_KEY],
             [
+                'group' => 'system',
+                'is_encrypted' => false,
+                'updated_by' => $actorUserId,
                 'value' => [
                     'license_key' => trim($rawKey),
                     'payload' => $verification['payload'],

@@ -55,12 +55,24 @@ it('restricts multi-role user navigation and route access strictly to the active
         expect(ActiveRoleContext::resolve($multiUser))->toBe('admin');
 
         $navGroups = array_column(RoleNavigationBuilder::forUser($multiUser), 'group');
-        expect($navGroups)->toBe(['Umum', 'IAM & Master RS']);
+        expect($navGroups)->toBe([
+            'Umum',
+            'IAM & Hak Akses',
+            'Struktur & SDM RS',
+            'Jadwal & Pembiayaan',
+            'Terminologi & Sistem',
+        ]);
 
         $palette = RoleNavigationBuilder::commandPaletteData($multiUser);
         expect($palette['roles'])->toHaveCount(3)
             ->and(collect($palette['menus'])->pluck('group')->unique()->values()->all())
-            ->toBe(['Umum', 'IAM & Master RS']);
+            ->toBe([
+                'Umum',
+                'IAM & Hak Akses',
+                'Struktur & SDM RS',
+                'Jadwal & Pembiayaan',
+                'Terminologi & Sistem',
+            ]);
     });
 
     // Can access admin route when active role is admin
@@ -69,7 +81,8 @@ it('restricts multi-role user navigation and route access strictly to the active
         ->get(route('admin.iam.users.index'))
         ->assertOk()
         ->assertSee('data-testid="active-role-switcher"', false)
-        ->assertSee('IAM &amp; Master RS', false)
+        ->assertSee('IAM &amp; Hak Akses', false)
+        ->assertSee('Struktur &amp; SDM RS', false)
         ->assertDontSee('Stok Perbekalan Farmasi');
 
     // Blocked (403) from accessing inactive role's exclusive route (`pengadaan`) even though user holds it
@@ -87,13 +100,14 @@ it('restricts multi-role user navigation and route access strictly to the active
         ->assertRedirect(route('gudang_farmasi.procurement.stock.index'))
         ->assertSessionHas(ActiveRoleContext::SESSION_KEY, 'gudang_farmasi');
 
-    // Now `gudang_farmasi` route is accessible and sidebar only shows Gudang Farmasi
+    // Now `gudang_farmasi` route is accessible and sidebar only shows Gudang Farmasi groups
     $this->actingAs($multiUser)
         ->withHeader('X-Tenant-Code', $tenant->code)
         ->withSession([ActiveRoleContext::SESSION_KEY => 'gudang_farmasi'])
         ->get(route('gudang_farmasi.procurement.stock.index'))
         ->assertOk()
-        ->assertSee('Gudang Farmasi')
+        ->assertSee('Stok &amp; Transaksi', false)
+        ->assertSee('Master Logistik', false)
         ->assertDontSee('Staf &amp; Akun IAM', false);
 
     // Previous role (`admin`) route is now blocked (403)

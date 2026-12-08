@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Patient\Services;
 
 use App\Modules\Audit\Contracts\AuditEventLoggerInterface;
+use App\Modules\Master\Contracts\DocumentSequenceGeneratorInterface;
 use App\Modules\Patient\Domain\DTOs\RegisterPatientDto;
 use App\Modules\Patient\Domain\Events\PatientRegistered;
 use App\Modules\Patient\Models\Patient;
 use App\Modules\Patient\Models\PatientContact;
 use App\Modules\Patient\Models\PatientIdentifier;
-use App\Shared\Support\SchemaTable;
 use App\Shared\Support\TenantContext;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -28,6 +27,7 @@ final class PatientRegistrationService
     public function __construct(
         private readonly AuditEventLoggerInterface $auditLogger,
         private readonly FhirPatientPayloadBuilder $fhirBuilder,
+        private readonly DocumentSequenceGeneratorInterface $sequenceGenerator,
     ) {}
 
     /**
@@ -169,42 +169,11 @@ final class PatientRegistrationService
 
     private function nextMrn(): string
     {
-        $tenantId = (string) TenantContext::id();
-        $year = (int) now()->format('Y');
-        $month = (int) now()->format('m');
-        $table = SchemaTable::name('master.document_sequences');
+        $seq = $this->sequenceGenerator->nextNumber(
+            docType: 'MRN',
+            defaultPrefix: 'RM',
+        );
 
-        $seq = DB::table($table)
-            ->where('tenant_id', $tenantId)
-            ->where('doc_type', 'MRN')
-            ->where('year', $year)
-            ->where('month', $month)
-            ->lockForUpdate()
-            ->first();
-
-        if ($seq === null) {
-            $nextNumber = 1;
-            DB::table($table)->insert([
-                'id' => (string) Str::uuid(),
-                'tenant_id' => $tenantId,
-                'doc_type' => 'MRN',
-                'year' => $year,
-                'month' => $month,
-                'prefix' => 'RM',
-                'last_number' => $nextNumber,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        } else {
-            $nextNumber = ((int) $seq->last_number) + 1;
-            DB::table($table)
-                ->where('id', $seq->id)
-                ->update([
-                    'last_number' => $nextNumber,
-                    'updated_at' => now(),
-                ]);
-        }
-
-        return sprintf('RM-%04d%02d-%06d', $year, $month, $nextNumber);
+        return sprintf('%s-%04d%02d-%06d', $seq['prefix'], $seq['year'], $seq['month'], $seq['number']);
     }
 }

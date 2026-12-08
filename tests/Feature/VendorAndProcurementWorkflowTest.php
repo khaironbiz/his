@@ -96,8 +96,11 @@ it('allows gudang_farmasi and pengadaan to manage PBF suppliers with multiple ma
         $gfNav = RoleNavigationBuilder::forUser($gfUser);
         $pgdNav = RoleNavigationBuilder::forUser($pengadaanUser);
 
-        $gfGroup = collect($gfNav)->firstWhere('group', 'Gudang Farmasi');
-        $gfLabels = array_column($gfGroup['items'] ?? [], 'label');
+        $gfLabels = collect($gfNav)
+            ->whereIn('group', ['Stok & Transaksi', 'Master Logistik'])
+            ->flatMap(static fn (array $section): array => array_column($section['items'], 'label'))
+            ->values()
+            ->all();
 
         expect($gfLabels)->toContain('Master Pemasok (PBF)', 'Usulan Pembelian (PR)')
             ->not->toContain('Order Barang (PO)');

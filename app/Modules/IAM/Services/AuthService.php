@@ -8,6 +8,7 @@ use App\Modules\Audit\Contracts\AuditEventLoggerInterface;
 use App\Modules\IAM\Domain\DTOs\LoginDto;
 use App\Modules\IAM\Domain\Enums\AuthEventType;
 use App\Modules\IAM\Models\User;
+use App\Modules\Master\Contracts\TenantSettingsInterface;
 use App\Shared\Services\LicenseService;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
@@ -31,6 +32,7 @@ final class AuthService
         private readonly TotpService $totpService,
         private readonly AuditEventLoggerInterface $auditLogger,
         private readonly LicenseService $licenseService,
+        private readonly TenantSettingsInterface $tenantSettings,
     ) {}
 
     /**
@@ -178,8 +180,14 @@ final class AuthService
     private function recordFailure(User $user, ?string $ipAddress, string $reason): void
     {
         $attempts = $user->failed_login_attempts + 1;
-        $maxAttempts = (int) config('his.auth.max_failed_attempts', 5);
-        $lockoutMinutes = (int) config('his.auth.lockout_minutes', 15);
+        $maxAttempts = $this->tenantSettings->getInt(
+            'security.max_failed_attempts',
+            (int) config('his.auth.max_failed_attempts', 5),
+        );
+        $lockoutMinutes = $this->tenantSettings->getInt(
+            'security.lockout_minutes',
+            (int) config('his.auth.lockout_minutes', 15),
+        );
 
         $isNowLocked = $attempts >= $maxAttempts;
         $lockedUntil = $isNowLocked ? now()->addMinutes($lockoutMinutes) : $user->locked_until;

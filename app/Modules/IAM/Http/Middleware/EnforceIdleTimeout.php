@@ -6,6 +6,7 @@ namespace App\Modules\IAM\Http\Middleware;
 
 use App\Modules\IAM\Models\User;
 use App\Modules\IAM\Services\AuthService;
+use App\Modules\Master\Contracts\TenantSettingsInterface;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +21,7 @@ final class EnforceIdleTimeout
 
     public function __construct(
         private readonly AuthService $authService,
+        private readonly TenantSettingsInterface $tenantSettings,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -43,7 +45,11 @@ final class EnforceIdleTimeout
                     ->withErrors(['username' => 'Akun Anda telah dinonaktifkan oleh Admin RS.']);
             }
 
-            $timeoutSeconds = (int) config('his.auth.idle_timeout_minutes', 20) * 60;
+            $timeoutMinutes = $this->tenantSettings->getInt(
+                'security.idle_timeout_minutes',
+                (int) config('his.auth.idle_timeout_minutes', 20),
+            );
+            $timeoutSeconds = max(1, $timeoutMinutes) * 60;
             $lastActivity = $request->session()->get(self::SESSION_LAST_ACTIVITY_KEY);
             $now = now()->timestamp;
 

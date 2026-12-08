@@ -16,8 +16,12 @@ interface PractitionerLookupInterface
      * @return array<string, array{
      *     id: string,
      *     full_name: string,
+     *     formatted_name: string,
      *     profession_name: ?string,
      *     specialty: ?string,
+     *     credential_status: string,
+     *     sip_valid_until: ?string,
+     *     active_roles_count: int,
      *     is_active: bool
      * }>
      */

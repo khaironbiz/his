@@ -280,7 +280,11 @@
                         type="button"
                         x-show="!sidebarCollapsed"
                         @click="open = !open"
-                        class="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800/70 dark:hover:text-slate-300"
+                        @class([
+                            'flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wider transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/70',
+                            'text-sky-600 dark:text-cyan-400' => $hasActiveItem,
+                            'text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300' => ! $hasActiveItem,
+                        ])
                         :aria-expanded="open.toString()"
                     >
                         <span class="truncate">{{ $section['group'] }}</span>

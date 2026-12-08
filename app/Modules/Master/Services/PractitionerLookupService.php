@@ -24,10 +24,27 @@ final class PractitionerLookupService implements PractitionerLookupInterface
         }
 
         $practitioners = Practitioner::query()
-            ->with('profession:id,name')
+            ->with('profession:id,name,is_clinical')
+            ->withCount([
+                'practitionerRoles as active_roles_count' => fn ($q) => $q->where('is_active', true),
+            ])
             ->whereIn('user_id', $ids)
             ->orderByDesc('is_active')
-            ->get(['id', 'user_id', 'profession_id', 'full_name', 'specialty', 'is_active']);
+            ->get([
+                'id',
+                'user_id',
+                'profession_id',
+                'full_name',
+                'prefix_title',
+                'suffix_title',
+                'str_number',
+                'str_valid_until',
+                'str_is_lifetime',
+                'sip_number',
+                'sip_valid_until',
+                'specialty',
+                'is_active',
+            ]);
 
         $mapped = [];
         foreach ($practitioners as $practitioner) {
@@ -38,8 +55,12 @@ final class PractitionerLookupService implements PractitionerLookupInterface
             $mapped[$practitioner->user_id] = [
                 'id' => $practitioner->id,
                 'full_name' => $practitioner->full_name,
+                'formatted_name' => $practitioner->formattedName(),
                 'profession_name' => $practitioner->profession?->name,
                 'specialty' => $practitioner->specialty,
+                'credential_status' => $practitioner->credentialStatus()->value,
+                'sip_valid_until' => $practitioner->sip_valid_until?->format('Y-m-d'),
+                'active_roles_count' => (int) ($practitioner->active_roles_count ?? 0),
                 'is_active' => (bool) $practitioner->is_active,
             ];
         }
