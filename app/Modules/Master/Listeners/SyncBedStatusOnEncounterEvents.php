@@ -21,19 +21,11 @@ final class SyncBedStatusOnEncounterEvents
 
     public function handleAssigned(EncounterLocationAssigned $event): void
     {
-        if ($event->encounterClass !== 'RI') {
-            return;
-        }
-
         $this->updateBedIfPhysicalBed($event->locationId, FhirLocationOperationalStatus::OCCUPIED, $event->actorUserId);
     }
 
     public function handleTransferred(EncounterLocationTransferred $event): void
     {
-        if ($event->encounterClass !== 'RI') {
-            return;
-        }
-
         if ($event->previousLocationId !== null && $event->previousLocationId !== $event->newLocationId) {
             $this->updateBedIfPhysicalBed($event->previousLocationId, FhirLocationOperationalStatus::HOUSEKEEPING, $event->actorUserId);
         }
@@ -43,7 +35,7 @@ final class SyncBedStatusOnEncounterEvents
 
     public function handleDischarged(EncounterDischarged $event): void
     {
-        if ($event->encounterClass !== 'RI' || $event->locationId === null) {
+        if ($event->locationId === null) {
             return;
         }
 
@@ -52,7 +44,7 @@ final class SyncBedStatusOnEncounterEvents
 
     public function handleCancelled(EncounterCancelled $event): void
     {
-        if ($event->encounterClass !== 'RI' || $event->locationId === null) {
+        if ($event->locationId === null) {
             return;
         }
 

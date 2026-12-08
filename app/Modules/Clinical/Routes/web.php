@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Clinical\Http\Controllers\Admission\AppointmentController;
+use App\Modules\Clinical\Http\Controllers\Admission\BedManagementController;
 use App\Modules\Clinical\Http\Controllers\Admission\EncounterController as AdmissionEncounterController;
 use App\Modules\Clinical\Http\Controllers\Dokter\EncounterQueueController as DokterEncounterQueueController;
 use App\Modules\Clinical\Http\Controllers\Dokter\EncounterWorkspaceController;
@@ -36,6 +37,13 @@ Route::middleware('auth')->group(function (): void {
                 ->name('admission.clinical.appointments.check-in');
             Route::patch('/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
                 ->name('admission.clinical.appointments.cancel');
+
+            Route::get('/beds', [BedManagementController::class, 'index'])
+                ->name('admission.clinical.beds.index');
+            Route::post('/beds/{bed}/assign', [BedManagementController::class, 'assign'])
+                ->name('admission.clinical.beds.assign');
+            Route::patch('/beds/{bed}/mark-ready', [BedManagementController::class, 'markReady'])
+                ->name('admission.clinical.beds.mark-ready');
         });
 
     // HL7 FHIR R4 Encounter JSON endpoint

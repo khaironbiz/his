@@ -19,6 +19,7 @@ Memungkinkan Admin RS mengelola seluruh hierarki fisik lokasi rumah sakit di dal
 | `status` | `VARCHAR(24)` | Status cepat RS (`available\|occupied\|cleaning\|maintenance`) — sinkron otomatis dengan `operational_status` |
 | `mode` | `VARCHAR(24)` | `Location.mode` (`instance\|kind`) |
 | `physical_type` | `VARCHAR(32)` | `Location.physicalType` (`si\|bu\|lvl\|wa\|ro\|bd\|area`) |
+| `encounter_class` | `VARCHAR(24) NULL` | Klasifikasi tunggal jenis encounter khusus `physical_type = 'wa'` (`RJ` Rawat Jalan, `RI` Rawat Inap, `IGD` Emergency); ruangan (`ro`) & bed (`bd`) mewarisi otomatis dari Ward induknya (`effectiveEncounterClass()`) |
 | `longitude`, `latitude`, `altitude` | `NUMERIC NULL` | `Location.position` |
 | `phone`, `email` | `VARCHAR NULL` | `Location.telecom` |
 | `organization_id` | `UUID NULL FK` | `Location.managingOrganization` (`Organization/{fhir_id\|id}`) |
@@ -28,7 +29,7 @@ Memungkinkan Admin RS mengelola seluruh hierarki fisik lokasi rumah sakit di dal
 | `fhir_payload` | `JSONB NULL` | Resource JSON HL7 FHIR R4 `Location` lengkap |
 
 ## 3. Routes & Otorisasi (`middleware(['auth', 'role:admin'])`)
-- `GET /admin/master/locations` (`admin.master.locations.index`) — Daftar hierarki lokasi dengan filter tipe (`bu`, `lvl`, `wa`, `ro`, `bd`), organisasi, jumlah child, serta tombol **Detail**, **Edit**, dan **FHIR JSON**.
+- `GET /admin/master/locations` (`admin.master.locations.index`) — Daftar hierarki lokasi dengan filter tipe (`bu`, `lvl`, `wa`, `ro`, `bd`), organisasi, jumlah child, serta tombol **Detail** dan **Edit**.
 - `GET /admin/master/locations/{location}` (`admin.master.locations.show`) — Halaman detail lokasi lengkap dengan breadcrumb hierarki (`partOf`), daftar child location (termasuk nested child), ubah status operasional langsung, tambah sub-lokasi, dan edit lokasi maupun child location.
 - `POST /admin/master/locations` (`admin.master.locations.store`) — Tambah lokasi baru + generate `fhir_payload` + audit `master.location.created`. Mendukung `return_to` kembali ke halaman detail.
 - `PUT /admin/master/locations/{location}` (`admin.master.locations.update`) — Edit lokasi + proteksi anti-siklus `parent_id` + regenerasi `fhir_payload` + audit `master.location.updated`. Mendukung `return_to` kembali ke halaman detail.

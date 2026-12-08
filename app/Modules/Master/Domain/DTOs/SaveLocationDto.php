@@ -6,6 +6,7 @@ namespace App\Modules\Master\Domain\DTOs;
 
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
+use App\Modules\Master\Domain\Enums\WardEncounterClass;
 
 final readonly class SaveLocationDto
 {
@@ -26,5 +27,6 @@ final readonly class SaveLocationDto
         public ?string $phone = null,
         public ?string $email = null,
         public ?string $roomTariffId = null,
+        public ?WardEncounterClass $encounterClass = null,
     ) {}
 }

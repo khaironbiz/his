@@ -38,7 +38,14 @@
                                 <p class="font-mono text-xs text-sky-600 dark:text-cyan-400">{{ $loc->code }}</p>
                             </td>
                             <td class="px-4 py-3 text-xs">{{ $loc->organization?->name ?? '-' }}</td>
-                            <td class="px-4 py-3"><x-ui.badge variant="primary">{{ $loc->physical_type->display() }}</x-ui.badge></td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <x-ui.badge variant="primary">{{ $loc->physical_type->display() }}</x-ui.badge>
+                                    @if ($loc->encounter_class)
+                                        <x-ui.badge :variant="$loc->encounter_class->badgeVariant()">{{ $loc->encounter_class->shortLabel() }}</x-ui.badge>
+                                    @endif
+                                </div>
+                            </td>
                             <td class="px-4 py-3 text-xs">
                                 @php($effectiveTariffId = $loc->effectiveRoomTariffId())
                                 @php($locTariff = $effectiveTariffId ? ($tariffMap[$effectiveTariffId] ?? null) : null)
@@ -105,6 +112,15 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Nama Lokasi / Bed</label>
                     <input name="name" required placeholder="Kamar Melati 101 - Bed A" class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                </div>
+                <div x-show="createPhysicalType === 'wa'" x-cloak>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Jenis Encounter Ward (1 Jenis per Ward) *</label>
+                    <select name="encounter_class" :disabled="createPhysicalType !== 'wa'" :required="createPhysicalType === 'wa'" class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                        <option value="">-- Pilih Jenis Encounter Ward --</option>
+                        @foreach ($wardEncounterClasses as $wec)
+                            <option value="{{ $wec->value }}">{{ $wec->label() }} ({{ $wec->fhirCode() }})</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div x-show="createPhysicalType === 'ro'" x-cloak>
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Tarif Kamar Rawat Inap (1 Tarif per Ruangan)</label>

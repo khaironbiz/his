@@ -154,6 +154,12 @@ final class RoleNavigationBuilder
                             'active' => request()->routeIs('admission.clinical.encounters.*'),
                             'badge' => 'ENC',
                         ],
+                        [
+                            'label' => 'Manajemen Bed',
+                            'url' => route('admission.clinical.beds.index'),
+                            'active' => request()->routeIs('admission.clinical.beds.*'),
+                            'badge' => 'BED',
+                        ],
                     ],
                 ],
             ],

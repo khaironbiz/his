@@ -227,7 +227,52 @@
                     </button>
                 </div>
 
-                <form method="POST" action="{{ route('admission.clinical.encounters.transfer-location', $encounter) }}" class="space-y-4 p-5">
+                @php($useWardHierarchy = $encounter->class->value === 'RI' || $transferWardHierarchy !== [])
+                <form
+                    method="POST"
+                    action="{{ route('admission.clinical.encounters.transfer-location', $encounter) }}"
+                    class="space-y-4 p-5"
+                    @if ($useWardHierarchy)
+                        x-data="{
+                            wards: @js($transferWardHierarchy),
+                            selectedWardId: '',
+                            selectedRoomId: '',
+                            selectedBedId: @js((string) old('location_id', '')),
+                            init() {
+                                if (this.selectedBedId) {
+                                    for (const w of this.wards) {
+                                        for (const r of w.rooms) {
+                                            if (r.beds.some((b) => b.id === this.selectedBedId)) {
+                                                this.selectedWardId = w.id;
+                                                this.selectedRoomId = r.id;
+                                                return;
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            get currentWard() {
+                                return this.wards.find((w) => w.id === this.selectedWardId) || null;
+                            },
+                            get availableRooms() {
+                                return this.currentWard ? this.currentWard.rooms : [];
+                            },
+                            get currentRoom() {
+                                return this.availableRooms.find((r) => r.id === this.selectedRoomId) || null;
+                            },
+                            get roomBeds() {
+                                return this.currentRoom ? this.currentRoom.beds : [];
+                            },
+                            onWardChange() {
+                                this.selectedRoomId = '';
+                                this.selectedBedId = '';
+                            },
+                            onRoomChange() {
+                                this.selectedBedId = '';
+                            }
+                        }"
+                    @endif
+                >
                     @csrf
                     <div class="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                         <span class="text-slate-500 dark:text-slate-400">Lokasi / Bed Saat Ini:</span>
@@ -236,31 +281,143 @@
                         </span>
                     </div>
 
-                    <div>
-                        <label for="transfer_location_id" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            Lokasi / Bed Tujuan <span class="text-rose-500">*</span>
-                        </label>
-                        <select
-                            id="transfer_location_id"
-                            name="location_id"
-                            required
-                            class="block min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white"
-                        >
-                            <option value="">— Pilih Lokasi / Bed Tujuan —</option>
-                            @foreach ($transferLocations as $loc)
-                                @if ($loc->id !== $encounter->location_id)
-                                    @php($locTariffId = $loc->effectiveRoomTariffId())
-                                    @php($locTariff = $locTariffId ? ($tariffMap[$locTariffId] ?? null) : null)
-                                    <option value="{{ $loc->id }}" @selected(old('location_id') === $loc->id)>
-                                        {{ $loc->parent?->name ? $loc->parent->name.' / ' : '' }}{{ $loc->name }} ({{ $loc->code }})@if ($locTariff) — [{{ $locTariff->careClass->label() }} • {{ $locTariff->formattedAmount() }}/malam]@endif
-                                    </option>
-                                @endif
-                            @endforeach
-                        </select>
-                        @error('location_id')
-                            <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
-                        @enderror
-                    </div>
+                    @if ($useWardHierarchy)
+                        {{-- Step 1: Pilih Ward / Bangsal --}}
+                        <div>
+                            <div class="mb-1 flex items-center justify-between gap-2">
+                                <label for="transfer_ward_id" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                    1. Pilih Ward / Bangsal <span class="text-rose-500">*</span>
+                                </label>
+                                <template x-if="currentWard && currentWard.is_full">
+                                    <span class="inline-flex items-center rounded-md bg-rose-100 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                                        WARD FULL
+                                    </span>
+                                </template>
+                                <template x-if="currentWard && !currentWard.is_full">
+                                    <span class="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" x-text="`${currentWard.available_beds}/${currentWard.total_beds} bed tersedia`"></span>
+                                </template>
+                            </div>
+                            <select
+                                id="transfer_ward_id"
+                                x-model="selectedWardId"
+                                @change="onWardChange()"
+                                required
+                                class="block min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white"
+                            >
+                                <option value="">— Pilih Ward / Bangsal —</option>
+                                <template x-for="ward in wards" :key="ward.id">
+                                    <option
+                                        :value="ward.id"
+                                        x-text="ward.is_full
+                                            ? `${ward.name} (${ward.code}) — [FULL • 0/${ward.total_beds} tersedia]`
+                                            : `${ward.name} (${ward.code}) — ${ward.available_beds}/${ward.total_beds} tersedia`"
+                                    ></option>
+                                </template>
+                            </select>
+                            <p
+                                x-show="currentWard && currentWard.is_full"
+                                class="mt-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+                            >
+                                Semua ruangan di ward ini sedang <strong>FULL</strong>. Silakan pilih ward lain yang masih memiliki bed tersedia.
+                            </p>
+                        </div>
+
+                        {{-- Step 2: Pilih Ruangan --}}
+                        <div>
+                            <div class="mb-1 flex items-center justify-between gap-2">
+                                <label for="transfer_room_id" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                    2. Pilih Ruangan <span class="text-rose-500">*</span>
+                                </label>
+                                <template x-if="currentRoom && currentRoom.is_full">
+                                    <span class="inline-flex items-center rounded-md bg-rose-100 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                                        RUANGAN FULL
+                                    </span>
+                                </template>
+                                <template x-if="currentRoom && !currentRoom.is_full">
+                                    <span class="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" x-text="`${currentRoom.available_beds}/${currentRoom.total_beds} bed tersedia`"></span>
+                                </template>
+                            </div>
+                            <select
+                                id="transfer_room_id"
+                                x-model="selectedRoomId"
+                                @change="onRoomChange()"
+                                :disabled="!selectedWardId"
+                                required
+                                class="block min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950/60 dark:text-white dark:disabled:bg-slate-800/60"
+                            >
+                                <option value="" x-text="selectedWardId ? '— Pilih Ruangan —' : '— Pilih Ward terlebih dahulu —'"></option>
+                                <template x-for="room in availableRooms" :key="room.id">
+                                    <option
+                                        :value="room.id"
+                                        x-text="room.is_full
+                                            ? `${room.name} (${room.code})${room.tariff_label ? ' • ' + room.tariff_label : ''} — [FULL]`
+                                            : `${room.name} (${room.code})${room.tariff_label ? ' • ' + room.tariff_label : ''} — (${room.available_beds}/${room.total_beds} tersedia)`"
+                                    ></option>
+                                </template>
+                            </select>
+                            <p
+                                x-show="currentRoom && currentRoom.is_full"
+                                class="mt-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+                            >
+                                Semua bed di ruangan ini sedang <strong>FULL</strong>. Silakan pilih ruangan lain.
+                            </p>
+                        </div>
+
+                        {{-- Step 3: Pilih Bed --}}
+                        <div>
+                            <label for="transfer_location_id" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                3. Pilih Bed Tujuan <span class="text-rose-500">*</span>
+                            </label>
+                            <select
+                                id="transfer_location_id"
+                                name="location_id"
+                                x-model="selectedBedId"
+                                :disabled="!selectedRoomId || (currentRoom && currentRoom.is_full)"
+                                required
+                                class="block min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950/60 dark:text-white dark:disabled:bg-slate-800/60"
+                            >
+                                <option value="" x-text="!selectedRoomId ? '— Pilih Ruangan terlebih dahulu —' : (currentRoom && currentRoom.is_full ? '— Semua Bed FULL —' : '— Pilih Bed Tujuan —')"></option>
+                                <template x-for="bed in roomBeds" :key="bed.id">
+                                    <option
+                                        :value="bed.id"
+                                        :disabled="!bed.is_available"
+                                        x-text="bed.is_available
+                                            ? `${bed.name} (${bed.code}) — Tersedia`
+                                            : `${bed.name} (${bed.code}) — ${bed.status_label}${bed.occupant_name && !bed.is_current ? ' (' + bed.occupant_name + ')' : ''}`"
+                                    ></option>
+                                </template>
+                            </select>
+                            @error('location_id')
+                                <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @else
+                        <div>
+                            <label for="transfer_location_id" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                Lokasi / Bed Tujuan <span class="text-rose-500">*</span>
+                            </label>
+                            <select
+                                id="transfer_location_id"
+                                name="location_id"
+                                required
+                                class="block min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white"
+                            >
+                                <option value="">— Pilih Lokasi / Bed Tujuan —</option>
+                                @foreach ($transferLocations as $loc)
+                                    @if ($loc->id !== $encounter->location_id)
+                                        @php($locTariffId = $loc->effectiveRoomTariffId())
+                                        @php($locTariff = $locTariffId ? ($tariffMap[$locTariffId] ?? null) : null)
+                                        <option value="{{ $loc->id }}" @selected(old('location_id') === $loc->id)>
+                                            {{ $loc->parent?->name ? $loc->parent->name.' / ' : '' }}{{ $loc->name }} ({{ $loc->code }})@if ($locTariff) — [{{ $locTariff->careClass->label() }} • {{ $locTariff->formattedAmount() }}/malam]@endif
+                                        </option>
+                                    @endif
+                                @endforeach
+                            </select>
+                            @error('location_id')
+                                <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endif
 
                     <div>
                         <label for="transfer_reason" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -282,9 +439,13 @@
                         <x-ui.button type="button" variant="secondary" @click="transferModalOpen = false" class="text-xs">
                             Batal
                         </x-ui.button>
-                        <x-ui.button type="submit" variant="primary" class="text-xs">
+                        <button
+                            type="submit"
+                            @if ($useWardHierarchy) :disabled="!selectedBedId" @endif
+                            class="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400"
+                        >
                             Pindahkan Lokasi
-                        </x-ui.button>
+                        </button>
                     </div>
                 </form>
             </div>

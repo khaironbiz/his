@@ -10,6 +10,7 @@ use App\Modules\Billing\Domain\DTOs\InpatientRoomTariffDto;
 use App\Modules\Master\Domain\DTOs\SaveLocationDto;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
+use App\Modules\Master\Domain\Enums\WardEncounterClass;
 use App\Modules\Master\Domain\Events\LocationUpdated;
 use App\Modules\Master\Models\Location;
 use App\Modules\Master\Models\Organization;
@@ -31,6 +32,7 @@ final class LocationService
     public function create(SaveLocationDto $dto, ?string $actorUserId = null): Location
     {
         $this->assertValidRoomTariffAssignment($dto->physicalType, $dto->roomTariffId);
+        $this->assertValidWardEncounterClass($dto->physicalType, $dto->encounterClass);
 
         $organization = $dto->organizationId ? Organization::query()->findOrFail($dto->organizationId) : null;
         $parent = $dto->parentId ? Location::query()->findOrFail($dto->parentId) : null;
@@ -52,6 +54,7 @@ final class LocationService
                 'name' => $dto->name,
                 'description' => $dto->description,
                 'physical_type' => $dto->physicalType,
+                'encounter_class' => $dto->encounterClass,
                 'mode' => $dto->mode,
                 'fhir_status' => $dto->fhirStatus,
                 'operational_status' => $dto->operationalStatus,
@@ -88,6 +91,7 @@ final class LocationService
     {
         $this->assertNoCircularParent($location, $dto->parentId);
         $this->assertValidRoomTariffAssignment($dto->physicalType, $dto->roomTariffId);
+        $this->assertValidWardEncounterClass($dto->physicalType, $dto->encounterClass);
 
         $organization = $dto->organizationId ? Organization::query()->findOrFail($dto->organizationId) : null;
         $parent = $dto->parentId ? Location::query()->findOrFail($dto->parentId) : null;
@@ -107,6 +111,7 @@ final class LocationService
                 'name' => $dto->name,
                 'description' => $dto->description,
                 'physical_type' => $dto->physicalType,
+                'encounter_class' => $dto->encounterClass,
                 'mode' => $dto->mode,
                 'fhir_status' => $dto->fhirStatus,
                 'operational_status' => $dto->operationalStatus,
@@ -184,6 +189,7 @@ final class LocationService
             phone: $location->phone,
             email: $location->email,
             roomTariffId: $location->room_tariff_id,
+            encounterClass: $location->encounter_class,
         );
 
         $fhirPayload = $this->fhirBuilder->build($dto, $location->organization, $location->parent);
@@ -249,5 +255,27 @@ final class LocationService
         }
 
         $this->roomTariffReader->assertValidRoomTariff($roomTariffId);
+    }
+
+    /**
+     * Enforces:
+     * - Only Ward (`physical_type = 'wa'`) may carry a single `encounter_class` (`RJ`, `RI`, `IGD`).
+     * - Child Rooms (`ro`) and Beds (`bd`) automatically inherit from their enclosing Ward.
+     *
+     * @throws ValidationException
+     */
+    private function assertValidWardEncounterClass(
+        FhirLocationPhysicalType $physicalType,
+        ?WardEncounterClass $encounterClass,
+    ): void {
+        if ($encounterClass === null) {
+            return;
+        }
+
+        if ($physicalType !== FhirLocationPhysicalType::WA) {
+            throw ValidationException::withMessages([
+                'encounter_class' => 'Jenis encounter hanya dapat ditetapkan pada lokasi bertipe Bangsal / Ward (wa). Ruangan dan Bed mewarisi otomatis dari Ward induknya.',
+            ]);
+        }
     }
 }

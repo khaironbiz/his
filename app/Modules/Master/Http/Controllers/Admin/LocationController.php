@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Billing\Contracts\InpatientRoomTariffReaderInterface;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
+use App\Modules\Master\Domain\Enums\WardEncounterClass;
 use App\Modules\Master\Http\Requests\StoreLocationRequest;
 use App\Modules\Master\Models\Location;
 use App\Modules\Master\Models\Organization;
@@ -50,6 +51,7 @@ final class LocationController extends Controller
             'allLocations' => Location::query()->orderBy('code')->get(),
             'organizations' => Organization::query()->orderBy('name')->get(),
             'physicalTypes' => FhirLocationPhysicalType::cases(),
+            'wardEncounterClasses' => WardEncounterClass::cases(),
             'operationalStatuses' => FhirLocationOperationalStatus::cases(),
             'roomTariffs' => $this->roomTariffReader->listActiveRoomTariffs(),
             'tariffMap' => $this->roomTariffReader->findRoomTariffsByIds($tariffIds),
@@ -110,6 +112,7 @@ final class LocationController extends Controller
             'allLocations' => Location::query()->orderBy('code')->get(['id', 'code', 'name', 'physical_type']),
             'organizations' => Organization::query()->orderBy('name')->get(['id', 'code', 'name']),
             'physicalTypes' => FhirLocationPhysicalType::cases(),
+            'wardEncounterClasses' => WardEncounterClass::cases(),
             'operationalStatuses' => FhirLocationOperationalStatus::cases(),
             'suggestedChildType' => $suggestedChildType,
             'roomTariffs' => $this->roomTariffReader->listActiveRoomTariffs(),

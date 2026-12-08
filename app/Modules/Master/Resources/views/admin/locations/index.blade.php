@@ -13,6 +13,7 @@
             code: '{{ old('code', '') }}',
             name: '{{ old('name', '') }}',
             physical_type: '{{ old('physical_type', 'bu') }}',
+            encounter_class: '{{ old('encounter_class', '') }}',
             organization_id: '{{ old('organization_id', '') }}',
             parent_id: '{{ old('parent_id', '') }}',
             room_tariff_id: '{{ old('room_tariff_id', '') }}',
@@ -25,12 +26,10 @@
             latitude: '{{ old('latitude', '') }}',
             altitude: '{{ old('altitude', '') }}'
         },
-        fhirModalOpen: false,
-        fhirPreview: '',
         openCreate() {
             this.isEdit = false;
             this.formAction = '{{ route('admin.master.locations.store') }}';
-            this.form = { code: '', name: '', physical_type: 'bu', organization_id: '', parent_id: '', room_tariff_id: '', operational_status: 'U', mode: 'instance', fhir_status: 'active', fhir_id: '', description: '', longitude: '', latitude: '', altitude: '' };
+            this.form = { code: '', name: '', physical_type: 'bu', encounter_class: '', organization_id: '', parent_id: '', room_tariff_id: '', operational_status: 'U', mode: 'instance', fhir_status: 'active', fhir_id: '', description: '', longitude: '', latitude: '', altitude: '' };
             this.locDrawerOpen = true;
         },
         openEdit(loc, updateUrl) {
@@ -40,6 +39,7 @@
                 code: loc.code ?? '',
                 name: loc.name ?? '',
                 physical_type: loc.physical_type ?? 'bu',
+                encounter_class: loc.encounter_class ?? '',
                 organization_id: loc.organization_id ?? '',
                 parent_id: loc.parent_id ?? '',
                 room_tariff_id: loc.room_tariff_id ?? '',
@@ -127,7 +127,12 @@
                                 <p class="font-mono text-xs text-sky-600 dark:text-cyan-400">{{ $loc->code }}</p>
                             </td>
                             <td class="px-4 py-3">
-                                <x-ui.badge variant="neutral">{{ $loc->physical_type->value }} — {{ $loc->physical_type->display() }}</x-ui.badge>
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <x-ui.badge variant="neutral">{{ $loc->physical_type->value }} — {{ $loc->physical_type->display() }}</x-ui.badge>
+                                    @if ($loc->encounter_class)
+                                        <x-ui.badge :variant="$loc->encounter_class->badgeVariant()">{{ $loc->encounter_class->shortLabel() }}</x-ui.badge>
+                                    @endif
+                                </div>
                             </td>
                             <td class="px-4 py-3 text-xs">
                                 @php($effectiveTariffId = $loc->effectiveRoomTariffId())
@@ -189,13 +194,6 @@
                                         class="cursor-pointer rounded-lg border border-sky-300 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50 dark:border-cyan-500/40 dark:text-cyan-300 dark:hover:bg-cyan-500/10"
                                     >
                                         Edit
-                                    </button>
-                                    <button
-                                        type="button"
-                                        @click="fhirPreview = JSON.stringify(@js($loc->fhir_payload), null, 2); fhirModalOpen = true"
-                                        class="cursor-pointer rounded-lg border border-slate-300 px-2.5 py-1 font-mono text-xs text-slate-700 hover:border-sky-400 hover:text-sky-600 dark:border-slate-700 dark:text-slate-300"
-                                    >
-                                        FHIR JSON
                                     </button>
                                 </div>
                             </td>
@@ -265,6 +263,17 @@
                 </div>
             </div>
 
+            <div x-show="form.physical_type === 'wa'" x-cloak class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                <label class="block text-xs font-semibold text-emerald-900 dark:text-emerald-200">Jenis Encounter Ward (1 Jenis per Ward) *</label>
+                <select name="encounter_class" x-model="form.encounter_class" :disabled="form.physical_type !== 'wa'" :required="form.physical_type === 'wa'" class="mt-1.5 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                    <option value="">-- Pilih Jenis Encounter Ward --</option>
+                    @foreach ($wardEncounterClasses as $wec)
+                        <option value="{{ $wec->value }}">{{ $wec->label() }} ({{ $wec->fhirCode() }})</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-[11px] text-emerald-800/80 dark:text-emerald-200/80">Pasien dengan jenis kunjungan tertentu hanya dapat ditempatkan di Ward dengan jenis encounter yang sama.</p>
+            </div>
+
             <div x-show="form.physical_type === 'ro'" x-cloak class="rounded-xl border border-sky-200 bg-sky-50/60 p-3 dark:border-cyan-500/30 dark:bg-cyan-500/10">
                 <div class="flex items-center justify-between gap-2">
                     <label class="block text-xs font-semibold text-sky-900 dark:text-cyan-200">Tarif Kamar Rawat Inap (1 Tarif per Ruangan)</label>
@@ -329,17 +338,5 @@
             </x-ui.button>
         </form>
     </x-ui.drawer>
-
-    {{-- Modal Preview FHIR JSON --}}
-    <div x-show="fhirModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-        <div @click="fhirModalOpen = false" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"></div>
-        <div class="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-                <h3 class="text-sm font-semibold text-slate-900 dark:text-white">HL7 FHIR R4 — Location JSON</h3>
-                <button type="button" @click="fhirModalOpen = false" class="cursor-pointer text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white">Tutup (ESC)</button>
-            </div>
-            <pre class="max-h-[70vh] overflow-auto bg-slate-950 p-4 font-mono text-xs text-cyan-300" x-text="fhirPreview"></pre>
-        </div>
-    </div>
 </div>
 @endsection

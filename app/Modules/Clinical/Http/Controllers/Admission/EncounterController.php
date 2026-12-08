@@ -14,6 +14,7 @@ use App\Modules\Clinical\Http\Requests\TransferEncounterLocationRequest;
 use App\Modules\Clinical\Http\Requests\UpdateEncounterDpjpRequest;
 use App\Modules\Clinical\Http\Requests\UpdateEncounterStatusRequest;
 use App\Modules\Clinical\Models\Encounter;
+use App\Modules\Clinical\Services\BedManagementService;
 use App\Modules\Clinical\Services\EncounterAdmissionService;
 use App\Modules\Master\Contracts\EncounterMasterLookupInterface;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
@@ -28,6 +29,7 @@ final class EncounterController extends Controller
 {
     public function __construct(
         private readonly EncounterAdmissionService $encounterService,
+        private readonly BedManagementService $bedManagementService,
         private readonly EncounterMasterLookupInterface $masterLookup,
         private readonly PatientLookupInterface $patientLookup,
         private readonly InpatientRoomTariffReaderInterface $roomTariffReader,
@@ -149,10 +151,16 @@ final class EncounterController extends Controller
         $tariffMap = $this->roomTariffReader->findRoomTariffsByIds($tariffIds);
         $activeTariffId = $encounter->location?->effectiveRoomTariffId();
 
+        $transferWardHierarchy = $this->bedManagementService->buildTransferHierarchy(
+            currentLocationId: $encounter->location_id,
+            encounterClass: $encounter->class->value,
+        );
+
         return view('clinical::admission.encounters.show', [
             'encounter' => $encounter,
             'allowedTransitions' => $encounter->status->allowedTransitions($encounter->class),
             'transferLocations' => $transferLocations,
+            'transferWardHierarchy' => $transferWardHierarchy,
             'activeRoomTariff' => $activeTariffId ? ($tariffMap[$activeTariffId] ?? null) : null,
             'tariffMap' => $tariffMap,
             'practitioners' => $this->masterLookup->listActivePractitioners(),

@@ -19,6 +19,8 @@ use App\Modules\Clinical\Models\Encounter;
 use App\Modules\Clinical\Models\EncounterLocation;
 use App\Modules\Clinical\Models\EncounterParticipant;
 use App\Modules\Master\Contracts\EncounterMasterLookupInterface;
+use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
+use App\Modules\Master\Models\Location;
 use App\Modules\Patient\Contracts\PatientLookupInterface;
 use App\Shared\Support\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +59,13 @@ final class EncounterAdmissionService
                         'location_id' => 'Lokasi layanan yang dipilih tidak ditemukan atau tidak aktif.',
                     ]);
                 }
+
+                if ($location->physical_type === FhirLocationPhysicalType::BD) {
+                    $location = $this->masterLookup->lockAndAssertBedAvailable($dto->locationId);
+                }
             }
+
+            $this->assertLocationMatchesEncounterClass($location, $dto->class);
 
             if ($dto->payerId !== null && $this->masterLookup->findPayer($dto->payerId) === null) {
                 throw ValidationException::withMessages([
@@ -388,7 +396,13 @@ final class EncounterAdmissionService
                         'location_id' => 'Lokasi tujuan tidak ditemukan atau tidak aktif.',
                     ]);
                 }
+
+                if ($newLocation->physical_type === FhirLocationPhysicalType::BD) {
+                    $newLocation = $this->masterLookup->lockAndAssertBedAvailable($dto->newLocationId);
+                }
             }
+
+            $this->assertLocationMatchesEncounterClass($newLocation, $locked->class);
 
             $now = now();
 
@@ -489,6 +503,27 @@ final class EncounterAdmissionService
         $encounter->unsetRelations();
         $payload = $this->fhirBuilder->build($encounter);
         $encounter->forceFill(['fhir_payload' => $payload])->save();
+    }
+
+    /**
+     * Memastikan lokasi tujuan (Ward / Ruangan / Bed) yang berada di bawah Ward berklasifikasi
+     * memiliki kode encounter yang sama dengan jenis encounter pasien.
+     *
+     * @throws ValidationException
+     */
+    private function assertLocationMatchesEncounterClass(Location $location, FhirEncounterClass $encounterClass): void
+    {
+        $wardEncounterClass = $location->effectiveEncounterClass();
+
+        if ($wardEncounterClass === null) {
+            return;
+        }
+
+        if ($wardEncounterClass->value !== $encounterClass->value) {
+            throw ValidationException::withMessages([
+                'location_id' => "Pasien dengan jenis kunjungan {$encounterClass->shortLabel()} hanya dapat ditempatkan di Ward {$encounterClass->shortLabel()}. Lokasi tujuan berada di Ward {$wardEncounterClass->label()}.",
+            ]);
+        }
     }
 
     /**

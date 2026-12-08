@@ -8,6 +8,7 @@ use App\Modules\Billing\Models\Tariff;
 use App\Modules\Master\Domain\DTOs\SaveLocationDto;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
+use App\Modules\Master\Domain\Enums\WardEncounterClass;
 use App\Modules\Master\Models\Location;
 use App\Modules\Master\Models\Organization;
 use App\Shared\Support\TenantContext;
@@ -45,6 +46,7 @@ final class StoreLocationRequest extends FormRequest
             'name' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:1000'],
             'physical_type' => ['required', Rule::enum(FhirLocationPhysicalType::class)],
+            'encounter_class' => ['nullable', Rule::enum(WardEncounterClass::class)],
             'mode' => ['nullable', 'in:instance,kind'],
             'fhir_status' => ['nullable', 'in:active,suspended,inactive'],
             'operational_status' => ['nullable', Rule::enum(FhirLocationOperationalStatus::class)],
@@ -80,6 +82,9 @@ final class StoreLocationRequest extends FormRequest
             phone: $v['phone'] ?? null,
             email: $v['email'] ?? null,
             roomTariffId: isset($v['room_tariff_id']) && $v['room_tariff_id'] !== '' ? (string) $v['room_tariff_id'] : null,
+            encounterClass: isset($v['encounter_class']) && $v['encounter_class'] !== ''
+                ? WardEncounterClass::from((string) $v['encounter_class'])
+                : null,
         );
     }
 }
