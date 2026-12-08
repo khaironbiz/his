@@ -411,6 +411,41 @@ final class RoleNavigationBuilder
                     ],
                 ],
             ],
+            'org_manager' => [
+                'group' => 'Kelola Organisasi',
+                'items' => [
+                    [
+                        'label' => 'Organisasi & Sub-Unit',
+                        'url' => route('org_manager.organizations.index'),
+                        'active' => request()->routeIs('org_manager.organizations.*'),
+                        'badge' => 'ORG',
+                    ],
+                    [
+                        'label' => 'Lokasi & Bed Unit',
+                        'url' => route('org_manager.locations.index'),
+                        'active' => request()->routeIs('org_manager.locations.*'),
+                        'badge' => 'BED',
+                    ],
+                    [
+                        'label' => 'Jadwal & Slot Unit',
+                        'url' => route('org_manager.schedules.index'),
+                        'active' => request()->routeIs('org_manager.schedules.*', 'org_manager.slots.*'),
+                        'badge' => 'SLOT',
+                    ],
+                    [
+                        'label' => 'Staf & Praktisi Unit',
+                        'url' => route('org_manager.staff.index'),
+                        'active' => request()->routeIs('org_manager.staff.*'),
+                        'badge' => 'STAF',
+                    ],
+                    [
+                        'label' => 'Approval PR Unit',
+                        'url' => route('org_manager.procurement.requisitions.index'),
+                        'active' => request()->routeIs('org_manager.procurement.requisitions.*'),
+                        'badge' => 'PR',
+                    ],
+                ],
+            ],
             default => null,
         };
     }

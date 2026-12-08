@@ -52,4 +52,39 @@ class Organization extends BaseTenantModel
     {
         return $this->hasMany(HealthcareService::class, 'organization_id');
     }
+
+    /**
+     * @return HasMany<Location, $this>
+     */
+    public function locations(): HasMany
+    {
+        return $this->hasMany(Location::class, 'organization_id');
+    }
+
+    /**
+     * @return HasMany<PractitionerRole, $this>
+     */
+    public function practitionerRoles(): HasMany
+    {
+        return $this->hasMany(PractitionerRole::class, 'organization_id');
+    }
+
+    /**
+     * @return HasMany<OrganizationManager, $this>
+     */
+    public function managers(): HasMany
+    {
+        return $this->hasMany(OrganizationManager::class, 'organization_id');
+    }
+
+    /**
+     * @return HasMany<OrganizationManager, $this>
+     */
+    public function activeManagers(): HasMany
+    {
+        return $this->hasMany(OrganizationManager::class, 'organization_id')
+            ->currentlyEffective()
+            ->orderByDesc('is_primary')
+            ->orderBy('created_at');
+    }
 }

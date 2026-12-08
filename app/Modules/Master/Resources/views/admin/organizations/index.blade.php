@@ -80,6 +80,7 @@
                         <th class="py-3 pr-4">Kode &amp; Nama Unit</th>
                         <th class="px-4 py-3">Tipe HL7 FHIR</th>
                         <th class="px-4 py-3">Induk (partOf)</th>
+                        <th class="px-4 py-3">Manager / PIC</th>
                         <th class="px-4 py-3">FHIR ID / Status</th>
                         <th class="py-3 pl-4 text-right">Aksi</th>
                     </tr>
@@ -110,6 +111,20 @@
                             </td>
                             <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                                 {{ $org->parent?->name ?? 'Root / Tenant RS' }}
+                            </td>
+                            <td class="px-4 py-3 text-xs">
+                                @if (($org->active_managers_count ?? 0) > 0)
+                                    @php $primaryMgr = $org->activeManagers->first(); @endphp
+                                    <p class="font-medium text-slate-800 dark:text-slate-200">{{ $primaryMgr?->user?->name ?? '-' }}</p>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                        {{ $primaryMgr?->displayTitle() }}
+                                        @if ($org->active_managers_count > 1)
+                                            <span class="font-mono text-sky-600 dark:text-cyan-400">(+{{ $org->active_managers_count - 1 }})</span>
+                                        @endif
+                                    </p>
+                                @else
+                                    <span class="text-slate-400">Belum ditunjuk</span>
+                                @endif
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex flex-wrap items-center gap-1.5">

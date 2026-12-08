@@ -16,13 +16,18 @@ use App\Modules\Clinical\Domain\Events\EncounterDischarged;
 use App\Modules\Clinical\Domain\Events\EncounterLocationAssigned;
 use App\Modules\Clinical\Domain\Events\EncounterLocationTransferred;
 use App\Modules\Clinical\Services\PatientAllergyChecker;
+use App\Modules\IAM\Listeners\SyncOrgManagerRoleOnOrganizationManagerChanged;
 use App\Modules\Master\Contracts\EncounterMasterLookupInterface;
 use App\Modules\Master\Contracts\KfaSubstanceCatalogInterface;
+use App\Modules\Master\Contracts\OrganizationScopeInterface;
 use App\Modules\Master\Contracts\PractitionerLookupInterface;
+use App\Modules\Master\Domain\Events\OrganizationManagerAssigned;
+use App\Modules\Master\Domain\Events\OrganizationManagerRevoked;
 use App\Modules\Master\Listeners\SyncBedStatusOnEncounterEvents;
 use App\Modules\Master\Listeners\SyncScheduleSlotOnAppointmentEvents;
 use App\Modules\Master\Services\EncounterMasterLookupService;
 use App\Modules\Master\Services\KfaSubstanceService;
+use App\Modules\Master\Services\OrganizationScopeService;
 use App\Modules\Master\Services\PractitionerLookupService;
 use App\Modules\Patient\Contracts\PatientLookupInterface;
 use App\Modules\Patient\Services\PatientLookupService;
@@ -55,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(KfaSubstanceCatalogInterface::class, KfaSubstanceService::class);
         $this->app->singleton(EncounterMasterLookupInterface::class, EncounterMasterLookupService::class);
         $this->app->singleton(PractitionerLookupInterface::class, PractitionerLookupService::class);
+        $this->app->singleton(OrganizationScopeInterface::class, OrganizationScopeService::class);
         $this->app->singleton(PatientLookupInterface::class, PatientLookupService::class);
     }
 
@@ -72,5 +78,8 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(AppointmentBooked::class, [SyncScheduleSlotOnAppointmentEvents::class, 'handleBooked']);
         Event::listen(AppointmentCancelled::class, [SyncScheduleSlotOnAppointmentEvents::class, 'handleCancelled']);
+
+        Event::listen(OrganizationManagerAssigned::class, [SyncOrgManagerRoleOnOrganizationManagerChanged::class, 'handleAssigned']);
+        Event::listen(OrganizationManagerRevoked::class, [SyncOrgManagerRoleOnOrganizationManagerChanged::class, 'handleRevoked']);
     }
 }

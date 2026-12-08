@@ -66,7 +66,8 @@ final class OrganizationService
         $this->assertNoCircularParent($organization, $dto->parentId);
 
         $parent = $dto->parentId ? Organization::query()->findOrFail($dto->parentId) : null;
-        $fhirPayload = $this->fhirBuilder->build($dto, $parent);
+        $activeManagers = $organization->activeManagers()->with('user')->get();
+        $fhirPayload = $this->fhirBuilder->build($dto, $parent, $activeManagers);
 
         return DB::transaction(function () use ($organization, $dto, $fhirPayload, $actorUserId): Organization {
             $organization->forceFill([
@@ -101,6 +102,43 @@ final class OrganizationService
 
             return $organization->refresh()->load('parent');
         });
+    }
+
+    /**
+     * Rebuild and persist `fhir_payload` for an existing Organization (e.g. after manager changes).
+     */
+    public function syncFhirPayload(Organization $organization): Organization
+    {
+        $organization->refresh()->load(['parent', 'activeManagers.user']);
+
+        $dto = new SaveOrganizationDto(
+            code: (string) $organization->code,
+            name: (string) $organization->name,
+            type: $organization->type_code,
+            parentId: $organization->parent_id,
+            alias: $organization->alias,
+            fhirId: $organization->fhir_id,
+            phone: $organization->phone,
+            email: $organization->email,
+            website: $organization->website,
+            addressLine: $organization->address_line,
+            provinceCode: $organization->province_code,
+            cityCode: $organization->city_code,
+            districtCode: $organization->district_code,
+            villageCode: $organization->village_code,
+            postalCode: $organization->postal_code,
+            isActive: (bool) $organization->is_active,
+        );
+
+        $organization->forceFill([
+            'fhir_payload' => $this->fhirBuilder->build(
+                $dto,
+                $organization->parent,
+                $organization->activeManagers,
+            ),
+        ])->save();
+
+        return $organization;
     }
 
     /**

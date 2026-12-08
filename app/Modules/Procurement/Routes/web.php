@@ -14,6 +14,7 @@ use App\Modules\Procurement\Http\Controllers\GudangGizi\SkuController as GudangG
 use App\Modules\Procurement\Http\Controllers\GudangUmum\GeneralWarehouseController;
 use App\Modules\Procurement\Http\Controllers\GudangUmum\ItemCategoryController as GudangUmumCategoryController;
 use App\Modules\Procurement\Http\Controllers\GudangUmum\SkuController as GudangUmumSkuController;
+use App\Modules\Procurement\Http\Controllers\OrgManager\PurchaseRequisitionController as OrgManagerRequisitionController;
 use App\Modules\Procurement\Http\Controllers\Pengadaan\PurchaseOrderController as PengadaanOrderController;
 use App\Modules\Procurement\Http\Controllers\Pengadaan\PurchaseRequisitionController as PengadaanRequisitionController;
 use App\Modules\Procurement\Http\Controllers\Pengadaan\VendorController as PengadaanVendorController;
@@ -169,5 +170,17 @@ Route::middleware('auth')->group(function () use ($registerSkuRoutes): void {
             Route::get('/', [NutritionWarehouseController::class, 'dashboard'])
                 ->name('gudang_gizi.procurement.dashboard');
             $registerSkuRoutes('gudang_gizi.procurement', GudangGiziSkuController::class, GudangGiziCategoryController::class);
+        });
+
+    // 5. Manager Organisasi: Scoped Approval Usulan Pembelian (PR) per Unit Organisasi Kelolaan
+    Route::prefix('org-manager/procurement/requisitions')
+        ->middleware('role:org_manager')
+        ->group(function (): void {
+            Route::get('/', [OrgManagerRequisitionController::class, 'index'])
+                ->name('org_manager.procurement.requisitions.index');
+            Route::post('/{purchaseRequisition}/approve', [OrgManagerRequisitionController::class, 'approve'])
+                ->name('org_manager.procurement.requisitions.approve');
+            Route::post('/{purchaseRequisition}/reject', [OrgManagerRequisitionController::class, 'reject'])
+                ->name('org_manager.procurement.requisitions.reject');
         });
 });

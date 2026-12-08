@@ -21,6 +21,9 @@ final class IamSeeder extends Seeder
         $permissionDefinitions = [
             ['name' => 'iam.users.manage', 'module' => 'iam', 'description' => 'Kelola akun staf RS & reset TOTP'],
             ['name' => 'iam.roles.view', 'module' => 'iam', 'description' => 'Lihat matriks role & hak akses'],
+            ['name' => 'master.organization_managers.manage', 'module' => 'master', 'description' => 'Tunjuk & kelola Manager / Penanggung Jawab Organisasi'],
+            ['name' => 'org_manager.workspace.access', 'module' => 'master', 'description' => 'Akses workspace Manager Organisasi (scoped per unit kelolaan)'],
+            ['name' => 'org_manager.requisitions.approve', 'module' => 'procurement', 'description' => 'Setujui atau tolak Usulan Pembelian (PR) pada unit organisasi kelolaan'],
             ['name' => 'patient.registrations.create', 'module' => 'patient', 'description' => 'Daftarkan pasien baru & generate No. RM (khusus Admisi)'],
             ['name' => 'patient.registrations.view', 'module' => 'patient', 'description' => 'Lihat & cari data induk pasien'],
             ['name' => 'clinical.observations.write', 'module' => 'clinical', 'description' => 'Input & baca catatan observasi klinis'],
@@ -53,7 +56,14 @@ final class IamSeeder extends Seeder
 
         TenantContext::run($tenant->id, function () use ($tenant, $permissions): void {
             $roleMap = [
-                'admin' => ['name' => 'Admin RS', 'perms' => ['iam.users.manage', 'iam.roles.view']],
+                'admin' => ['name' => 'Admin RS', 'perms' => ['iam.users.manage', 'iam.roles.view', 'master.organization_managers.manage']],
+                'org_manager' => [
+                    'name' => 'Manager Organisasi',
+                    'perms' => [
+                        'org_manager.workspace.access',
+                        'org_manager.requisitions.approve',
+                    ],
+                ],
                 'admission' => ['name' => 'Petugas Admisi', 'perms' => ['patient.registrations.create', 'patient.registrations.view']],
                 'dokter' => ['name' => 'Dokter', 'perms' => ['clinical.observations.write', 'clinical.soap.write']],
                 'perawat' => ['name' => 'Perawat', 'perms' => ['clinical.observations.write', 'clinical.soap.write']],

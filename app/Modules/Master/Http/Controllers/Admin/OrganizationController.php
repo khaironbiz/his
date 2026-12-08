@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Master\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Modules\IAM\Models\User;
 use App\Modules\Master\Domain\Enums\FhirOrganizationType;
+use App\Modules\Master\Domain\Enums\OrganizationManagerRole;
 use App\Modules\Master\Http\Requests\StoreOrganizationRequest;
 use App\Modules\Master\Models\Organization;
 use App\Modules\Master\Services\OrganizationService;
@@ -22,8 +24,8 @@ final class OrganizationController extends Controller
     public function index(): View
     {
         $organizations = Organization::query()
-            ->with('parent')
-            ->withCount('children')
+            ->with(['parent', 'activeManagers.user'])
+            ->withCount(['children', 'activeManagers'])
             ->orderBy('code')
             ->get();
 
@@ -37,8 +39,13 @@ final class OrganizationController extends Controller
     {
         $organization->load([
             'parent',
+            'managers' => static fn ($query) => $query
+                ->with(['user', 'assignedBy'])
+                ->orderByDesc('is_active')
+                ->orderByDesc('is_primary')
+                ->orderBy('created_at'),
             'children' => static fn ($query) => $query
-                ->withCount('children')
+                ->withCount(['children', 'activeManagers'])
                 ->with(['children' => static fn ($sub) => $sub->withCount('children')->orderBy('code')])
                 ->orderBy('code'),
         ]);
@@ -58,6 +65,11 @@ final class OrganizationController extends Controller
             'ancestors' => $ancestors,
             'allOrganizations' => Organization::query()->orderBy('code')->get(['id', 'code', 'name']),
             'types' => FhirOrganizationType::cases(),
+            'managerRoles' => OrganizationManagerRole::cases(),
+            'availableUsers' => User::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'username', 'email']),
         ]);
     }
 

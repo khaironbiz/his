@@ -28,6 +28,7 @@ final class ActiveRoleContext
     private const DEFAULT_ROLE_PRIORITY = [
         'admission',
         'admin',
+        'org_manager',
         'apoteker',
         'gudang_farmasi',
         'pengadaan',

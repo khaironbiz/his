@@ -5,11 +5,16 @@ declare(strict_types=1);
 use App\Modules\Master\Http\Controllers\Admin\HealthcareServiceController;
 use App\Modules\Master\Http\Controllers\Admin\LocationController;
 use App\Modules\Master\Http\Controllers\Admin\OrganizationController;
+use App\Modules\Master\Http\Controllers\Admin\OrganizationManagerController;
 use App\Modules\Master\Http\Controllers\Admin\PayerController;
 use App\Modules\Master\Http\Controllers\Admin\ProfessionController;
 use App\Modules\Master\Http\Controllers\Admin\ScheduleSlotController;
 use App\Modules\Master\Http\Controllers\Admin\TerminologyController;
 use App\Modules\Master\Http\Controllers\KfaSubstanceController;
+use App\Modules\Master\Http\Controllers\OrgManager\LocationController as OrgManagerLocationController;
+use App\Modules\Master\Http\Controllers\OrgManager\OrganizationWorkspaceController as OrgManagerOrganizationController;
+use App\Modules\Master\Http\Controllers\OrgManager\ScheduleSlotController as OrgManagerScheduleSlotController;
+use App\Modules\Master\Http\Controllers\OrgManager\StaffController as OrgManagerStaffController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -32,6 +37,11 @@ Route::middleware(['auth', 'role:admin'])
             Route::get('/{organization}', [OrganizationController::class, 'show'])->name('admin.master.organizations.show');
             Route::put('/{organization}', [OrganizationController::class, 'update'])->name('admin.master.organizations.update');
             Route::get('/{organization}/fhir', [OrganizationController::class, 'fhirJson'])->name('admin.master.organizations.fhir');
+
+            Route::post('/{organization}/managers', [OrganizationManagerController::class, 'store'])->name('admin.master.organizations.managers.store');
+            Route::put('/{organization}/managers/{manager}', [OrganizationManagerController::class, 'update'])->name('admin.master.organizations.managers.update');
+            Route::patch('/{organization}/managers/{manager}/toggle', [OrganizationManagerController::class, 'toggle'])->name('admin.master.organizations.managers.toggle');
+            Route::delete('/{organization}/managers/{manager}', [OrganizationManagerController::class, 'destroy'])->name('admin.master.organizations.managers.destroy');
         });
 
         Route::prefix('healthcare-services')->group(function (): void {
@@ -103,4 +113,43 @@ Route::middleware(['auth', 'role:admin,apoteker,gudang_farmasi'])
         Route::post('/', [KfaSubstanceController::class, 'store'])->name('master.kfa_substances.store');
         Route::put('/{concept}', [KfaSubstanceController::class, 'update'])->name('master.kfa_substances.update');
         Route::patch('/{concept}/toggle', [KfaSubstanceController::class, 'toggle'])->name('master.kfa_substances.toggle');
+    });
+
+/**
+ * Organization Manager scoped workspace routes — restricted to `org_manager` active role
+ * and enforced per-organization subtree via `OrganizationScopeInterface`.
+ */
+Route::middleware(['auth', 'role:org_manager'])
+    ->prefix('org-manager')
+    ->group(function (): void {
+        Route::prefix('organizations')->group(function (): void {
+            Route::get('/', [OrgManagerOrganizationController::class, 'index'])->name('org_manager.organizations.index');
+            Route::post('/', [OrgManagerOrganizationController::class, 'store'])->name('org_manager.organizations.store');
+            Route::get('/{organization}', [OrgManagerOrganizationController::class, 'show'])->name('org_manager.organizations.show');
+            Route::put('/{organization}', [OrgManagerOrganizationController::class, 'update'])->name('org_manager.organizations.update');
+        });
+
+        Route::prefix('locations')->group(function (): void {
+            Route::get('/', [OrgManagerLocationController::class, 'index'])->name('org_manager.locations.index');
+            Route::post('/', [OrgManagerLocationController::class, 'store'])->name('org_manager.locations.store');
+            Route::put('/{location}', [OrgManagerLocationController::class, 'update'])->name('org_manager.locations.update');
+            Route::patch('/{location}/status', [OrgManagerLocationController::class, 'updateStatus'])->name('org_manager.locations.update-status');
+        });
+
+        Route::prefix('schedules')->group(function (): void {
+            Route::get('/', [OrgManagerScheduleSlotController::class, 'index'])->name('org_manager.schedules.index');
+            Route::post('/', [OrgManagerScheduleSlotController::class, 'store'])->name('org_manager.schedules.store');
+            Route::patch('/{schedule}/toggle', [OrgManagerScheduleSlotController::class, 'toggle'])->name('org_manager.schedules.toggle');
+            Route::post('/generate-slots', [OrgManagerScheduleSlotController::class, 'generateSlots'])->name('org_manager.schedules.generate-slots');
+        });
+
+        Route::prefix('slots')->group(function (): void {
+            Route::patch('/{slot}/toggle-block', [OrgManagerScheduleSlotController::class, 'toggleSlotBlock'])->name('org_manager.slots.toggle-block');
+        });
+
+        Route::prefix('staff')->group(function (): void {
+            Route::get('/', [OrgManagerStaffController::class, 'index'])->name('org_manager.staff.index');
+            Route::post('/', [OrgManagerStaffController::class, 'store'])->name('org_manager.staff.store');
+            Route::patch('/{practitionerRole}/toggle', [OrgManagerStaffController::class, 'toggle'])->name('org_manager.staff.toggle');
+        });
     });

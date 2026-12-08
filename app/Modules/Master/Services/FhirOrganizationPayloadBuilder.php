@@ -6,7 +6,9 @@ namespace App\Modules\Master\Services;
 
 use App\Modules\Master\Domain\DTOs\SaveOrganizationDto;
 use App\Modules\Master\Models\Organization;
+use App\Modules\Master\Models\OrganizationManager;
 use App\Shared\Support\TenantContext;
+use Illuminate\Support\Collection;
 
 /**
  * Builds an HL7 FHIR R4 / SATUSEHAT Organization JSON resource.
@@ -14,10 +16,14 @@ use App\Shared\Support\TenantContext;
 final class FhirOrganizationPayloadBuilder
 {
     /**
+     * @param  Collection<int, OrganizationManager>|null  $activeManagers
      * @return array<string, mixed>
      */
-    public function build(SaveOrganizationDto $dto, ?Organization $parent = null): array
-    {
+    public function build(
+        SaveOrganizationDto $dto,
+        ?Organization $parent = null,
+        ?Collection $activeManagers = null,
+    ): array {
         $tenant = TenantContext::tenant();
         $orgNamespace = $tenant?->satusehat_org_id
             ? 'http://sys-ids.kemkes.go.id/organization/'.$tenant->satusehat_org_id
@@ -107,6 +113,49 @@ final class FhirOrganizationPayloadBuilder
                 'reference' => $partOfRef,
                 'display' => $parent?->name ?? $tenant?->name,
             ];
+        }
+
+        if ($activeManagers !== null && $activeManagers->isNotEmpty()) {
+            $contacts = [];
+            foreach ($activeManagers as $manager) {
+                if (! $manager instanceof OrganizationManager || ! $manager->isCurrentlyEffective()) {
+                    continue;
+                }
+
+                $user = $manager->user;
+                if ($user === null) {
+                    continue;
+                }
+
+                $contactEntry = [
+                    'purpose' => [
+                        'coding' => [[
+                            'system' => 'http://terminology.hl7.org/CodeSystem/contactentity-type',
+                            'code' => $manager->role_title->fhirPurposeCode(),
+                            'display' => $manager->role_title->fhirPurposeDisplay(),
+                        ]],
+                        'text' => $manager->displayTitle(),
+                    ],
+                    'name' => [
+                        'use' => 'official',
+                        'text' => $user->name,
+                    ],
+                ];
+
+                if (! empty($user->email)) {
+                    $contactEntry['telecom'] = [[
+                        'system' => 'email',
+                        'value' => $user->email,
+                        'use' => 'work',
+                    ]];
+                }
+
+                $contacts[] = $contactEntry;
+            }
+
+            if ($contacts !== []) {
+                $payload['contact'] = $contacts;
+            }
         }
 
         return $payload;

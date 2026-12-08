@@ -17,7 +17,7 @@ final class StoreLocationRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole('admin') ?? false;
+        return $this->user()?->hasRole(['admin', 'org_manager']) ?? false;
     }
 
     /**

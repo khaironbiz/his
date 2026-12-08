@@ -8,6 +8,64 @@
     x-data="{
         childDrawerOpen: {{ $errors->any() && old('_form_mode') === 'create_child' ? 'true' : 'false' }},
         editDrawerOpen: {{ $errors->any() && old('_form_mode') === 'edit_org' ? 'true' : 'false' }},
+        managerDrawerOpen: {{ $errors->any() && in_array(old('_form_mode'), ['create_manager', 'edit_manager'], true) ? 'true' : 'false' }},
+        managerMode: '{{ old('_form_mode', 'create_manager') }}',
+        managerAction: '{{ old('_manager_action', route('admin.master.organizations.managers.store', $organization)) }}',
+        managerForm: {
+            user_id: '{{ old('user_id', '') }}',
+            role_title: '{{ old('role_title', 'head_of_unit') }}',
+            custom_title: '{{ old('custom_title', '') }}',
+            is_primary: {{ old('is_primary') ? 'true' : 'false' }},
+            can_manage_sub_orgs: {{ old('_form_mode') ? (old('can_manage_sub_orgs') ? 'true' : 'false') : 'true' }},
+            can_manage_locations: {{ old('_form_mode') ? (old('can_manage_locations') ? 'true' : 'false') : 'true' }},
+            can_manage_schedules: {{ old('_form_mode') ? (old('can_manage_schedules') ? 'true' : 'false') : 'true' }},
+            can_manage_staff: {{ old('_form_mode') ? (old('can_manage_staff') ? 'true' : 'false') : 'true' }},
+            can_approve_pr: {{ old('can_approve_pr') ? 'true' : 'false' }},
+            effective_from: '{{ old('effective_from', '') }}',
+            effective_to: '{{ old('effective_to', '') }}',
+            is_active: {{ old('_form_mode') ? (old('is_active') ? 'true' : 'false') : 'true' }},
+            notes: '{{ old('notes', '') }}'
+        },
+        openCreateManager() {
+            this.managerMode = 'create_manager';
+            this.managerAction = '{{ route('admin.master.organizations.managers.store', $organization) }}';
+            this.managerForm = {
+                user_id: '',
+                role_title: 'head_of_unit',
+                custom_title: '',
+                is_primary: false,
+                can_manage_sub_orgs: true,
+                can_manage_locations: true,
+                can_manage_schedules: true,
+                can_manage_staff: true,
+                can_approve_pr: false,
+                effective_from: '',
+                effective_to: '',
+                is_active: true,
+                notes: ''
+            };
+            this.managerDrawerOpen = true;
+        },
+        openEditManager(mgr, updateUrl) {
+            this.managerMode = 'edit_manager';
+            this.managerAction = updateUrl;
+            this.managerForm = {
+                user_id: mgr.user_id ?? '',
+                role_title: mgr.role_title ?? 'head_of_unit',
+                custom_title: mgr.custom_title ?? '',
+                is_primary: Boolean(mgr.is_primary),
+                can_manage_sub_orgs: Boolean(mgr.can_manage_sub_orgs),
+                can_manage_locations: Boolean(mgr.can_manage_locations),
+                can_manage_schedules: Boolean(mgr.can_manage_schedules),
+                can_manage_staff: Boolean(mgr.can_manage_staff),
+                can_approve_pr: Boolean(mgr.can_approve_pr),
+                effective_from: mgr.effective_from ? String(mgr.effective_from).slice(0, 10) : '',
+                effective_to: mgr.effective_to ? String(mgr.effective_to).slice(0, 10) : '',
+                is_active: Boolean(mgr.is_active),
+                notes: mgr.notes ?? ''
+            };
+            this.managerDrawerOpen = true;
+        },
         editAction: '{{ old('_edit_action', route('admin.master.organizations.update', $organization)) }}',
         editForm: {
             code: '{{ old('code', $organization->code) }}',
@@ -162,6 +220,117 @@
                 </dd>
             </div>
         </dl>
+    </x-ui.card>
+
+    {{-- Manajemen Manager / Penanggung Jawab Organisasi --}}
+    <x-ui.card
+        :title="'Manager & Penanggung Jawab Organisasi (' . $organization->managers->count() . ')'"
+        subtitle="Penunjukan Kepala Instalasi, Kepala Unit, Kepala Ruang, Admin Unit, atau PIC beserta delegasi hak kelola unit & sinkronisasi FHIR Organization.contact[]"
+    >
+        <x-slot:actions>
+            <x-ui.button variant="primary" @click="openCreateManager()">+ Tunjuk Manager Organisasi</x-ui.button>
+        </x-slot:actions>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
+                <thead class="text-xs uppercase text-slate-500 dark:text-slate-400">
+                    <tr>
+                        <th class="py-3 pr-4">Staf / User</th>
+                        <th class="px-4 py-3">Jabatan Struktural</th>
+                        <th class="px-4 py-3">Delegasi Hak Kelola</th>
+                        <th class="px-4 py-3">Masa Berlaku &amp; Status</th>
+                        <th class="py-3 pl-4 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200/70 dark:divide-slate-800">
+                    @forelse ($organization->managers as $mgr)
+                        <tr>
+                            <td class="py-3 pr-4">
+                                <p class="font-medium text-slate-900 dark:text-white">
+                                    {{ $mgr->user?->name ?? '-' }}
+                                    @if ($mgr->is_primary)
+                                        <span class="ml-1.5 inline-flex items-center rounded-md bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-300">
+                                            UTAMA
+                                        </span>
+                                    @endif
+                                </p>
+                                <p class="font-mono text-xs text-slate-500 dark:text-slate-400">
+                                    {{ $mgr->user?->username ?? '-' }} • {{ $mgr->user?->email ?? '-' }}
+                                </p>
+                            </td>
+                            <td class="px-4 py-3">
+                                <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">{{ $mgr->displayTitle() }}</p>
+                                <p class="font-mono text-[11px] text-slate-400">{{ $mgr->role_title->value }}</p>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap gap-1">
+                                    @if ($mgr->can_manage_sub_orgs)
+                                        <x-ui.badge variant="primary">Sub-Org</x-ui.badge>
+                                    @endif
+                                    @if ($mgr->can_manage_locations)
+                                        <x-ui.badge variant="primary">Lokasi/Bed</x-ui.badge>
+                                    @endif
+                                    @if ($mgr->can_manage_schedules)
+                                        <x-ui.badge variant="primary">Jadwal</x-ui.badge>
+                                    @endif
+                                    @if ($mgr->can_manage_staff)
+                                        <x-ui.badge variant="primary">Staf Unit</x-ui.badge>
+                                    @endif
+                                    @if ($mgr->can_approve_pr)
+                                        <x-ui.badge variant="warn">Approve PR</x-ui.badge>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 text-xs">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if ($mgr->isCurrentlyEffective())
+                                        <x-ui.badge variant="verified">EFEKTIF</x-ui.badge>
+                                    @elseif (! $mgr->is_active)
+                                        <x-ui.badge variant="neutral">NONAKTIF</x-ui.badge>
+                                    @else
+                                        <x-ui.badge variant="warn">DI LUAR PERIODE</x-ui.badge>
+                                    @endif
+                                </div>
+                                <p class="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                    {{ $mgr->effective_from?->format('Y-m-d') ?? '∞' }} s/d {{ $mgr->effective_to?->format('Y-m-d') ?? '∞' }}
+                                </p>
+                            </td>
+                            <td class="py-3 pl-4 text-right">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="openEditManager(@js($mgr), '{{ route('admin.master.organizations.managers.update', [$organization, $mgr]) }}')"
+                                        class="cursor-pointer rounded-lg border border-sky-300 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50 dark:border-cyan-500/40 dark:text-cyan-300 dark:hover:bg-cyan-500/10"
+                                    >
+                                        Edit
+                                    </button>
+                                    <form method="POST" action="{{ route('admin.master.organizations.managers.toggle', [$organization, $mgr]) }}" class="inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="cursor-pointer rounded-lg border border-amber-300 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/10">
+                                            {{ $mgr->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{{ route('admin.master.organizations.managers.destroy', [$organization, $mgr]) }}" class="inline" onsubmit="return confirm('Cabut penugasan manager ini dari organisasi?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="cursor-pointer rounded-lg border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10">
+                                            Cabut
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="py-6 text-center text-xs text-slate-400">
+                                Belum ada manager / penanggung jawab yang ditunjuk untuk organisasi ini.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </x-ui.card>
 
     {{-- Daftar Organization Child (Sub-Organisasi) --}}
@@ -397,6 +566,110 @@
 
             <x-ui.button type="submit" variant="primary" class="w-full">
                 Simpan Perubahan &amp; Perbarui FHIR JSON
+            </x-ui.button>
+        </form>
+    </x-ui.drawer>
+
+    {{-- Drawer Tunjuk / Edit Manager Organisasi --}}
+    <x-ui.drawer open="managerDrawerOpen" title="Tunjuk / Ubah Manager Organisasi" subtitle="Menunjuk staf sebagai penanggung jawab unit & secara otomatis menyinkronkan peran Manager Organisasi (org_manager) serta FHIR Organization.contact">
+        <form method="POST" :action="managerAction" class="space-y-4">
+            @csrf
+            <template x-if="managerMode === 'edit_manager'">
+                <input type="hidden" name="_method" value="PUT">
+            </template>
+            <input type="hidden" name="_form_mode" :value="managerMode">
+            <input type="hidden" name="_manager_action" :value="managerAction">
+
+            <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Staf / User RS</label>
+                <select name="user_id" x-model="managerForm.user_id" required class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                    <option value="">-- Pilih Staf --</option>
+                    @foreach ($availableUsers as $u)
+                        <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->username }})</option>
+                    @endforeach
+                </select>
+                @error('user_id') <p class="mt-1 text-xs text-rose-500">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Jabatan Struktural</label>
+                    <select name="role_title" x-model="managerForm.role_title" required class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                        @foreach ($managerRoles as $role)
+                            <option value="{{ $role->value }}">{{ $role->label() }}</option>
+                        @endforeach
+                    </select>
+                    @error('role_title') <p class="mt-1 text-xs text-rose-500">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Label Jabatan Kustom (Opsional)</label>
+                    <input name="custom_title" x-model="managerForm.custom_title" placeholder="mis. Ka. Instalasi Rawat Jalan" class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Berlaku Mulai (Opsional)</label>
+                    <input type="date" name="effective_from" x-model="managerForm.effective_from" class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Berlaku Sampai (Opsional)</label>
+                    <input type="date" name="effective_to" x-model="managerForm.effective_to" class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                    @error('effective_to') <p class="mt-1 text-xs text-rose-500">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
+            <div class="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">Delegasi Hak Kelola (Scoped Access)</p>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                        <input type="hidden" name="can_manage_sub_orgs" value="0">
+                        <input type="checkbox" name="can_manage_sub_orgs" value="1" x-model="managerForm.can_manage_sub_orgs" class="rounded border-slate-300 text-sky-600">
+                        Kelola Sub-Organisasi
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                        <input type="hidden" name="can_manage_locations" value="0">
+                        <input type="checkbox" name="can_manage_locations" value="1" x-model="managerForm.can_manage_locations" class="rounded border-slate-300 text-sky-600">
+                        Kelola Lokasi &amp; Bed Unit
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                        <input type="hidden" name="can_manage_schedules" value="0">
+                        <input type="checkbox" name="can_manage_schedules" value="1" x-model="managerForm.can_manage_schedules" class="rounded border-slate-300 text-sky-600">
+                        Kelola Jadwal &amp; Slot Unit
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                        <input type="hidden" name="can_manage_staff" value="0">
+                        <input type="checkbox" name="can_manage_staff" value="1" x-model="managerForm.can_manage_staff" class="rounded border-slate-300 text-sky-600">
+                        Kelola Staf / Praktisi Unit
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 sm:col-span-2">
+                        <input type="hidden" name="can_approve_pr" value="0">
+                        <input type="checkbox" name="can_approve_pr" value="1" x-model="managerForm.can_approve_pr" class="rounded border-slate-300 text-amber-600">
+                        Approval Usulan Pembelian (PR) Pengadaan Unit
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-4">
+                <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                    <input type="hidden" name="is_primary" value="0">
+                    <input type="checkbox" name="is_primary" value="1" x-model="managerForm.is_primary" class="rounded border-slate-300 text-sky-600">
+                    Jadikan Penanggung Jawab Utama
+                </label>
+                <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                    <input type="hidden" name="is_active" value="0">
+                    <input type="checkbox" name="is_active" value="1" x-model="managerForm.is_active" class="rounded border-slate-300 text-sky-600">
+                    Status Penugasan Aktif
+                </label>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Catatan / SK Penunjukan (Opsional)</label>
+                <textarea name="notes" x-model="managerForm.notes" rows="2" placeholder="mis. SK Direktur No. 123/RS/2026" class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white"></textarea>
+            </div>
+
+            <x-ui.button type="submit" variant="primary" class="w-full">
+                Simpan Penugasan Manager
             </x-ui.button>
         </form>
     </x-ui.drawer>
