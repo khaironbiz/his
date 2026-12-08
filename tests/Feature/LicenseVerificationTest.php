@@ -110,6 +110,7 @@ it('verifies license key online against https://yankep.or.id/api/licences, cache
     config()->set('license.verify_mode', 'online');
     config()->set('license.verify_endpoint', 'https://yankep.or.id/api/licences');
     config()->set('license.cache_ttl_hours', 24);
+    config()->set('license.api_key', 'yankep-outbound-api-key-test');
 
     $tenant = Tenant::query()->create(['code' => 'RS-LIVE', 'name' => 'RS Online', 'subdomain' => 'live', 'is_active' => true]);
     $admin = setupClinicalActor($tenant, 'admin', 'admin.live');
@@ -161,6 +162,7 @@ it('verifies license key online against https://yankep.or.id/api/licences, cache
         ->and($state3['reason'])->toContain('dicabut');
 
     Http::assertSent(static fn ($request): bool => $request->url() === 'https://yankep.or.id/api/licences'
+        && $request->hasHeader('X-API-KEY', 'yankep-outbound-api-key-test')
         && $request['active_users_count'] === 1
         && $request['tenant_code'] === 'RS-LIVE');
 
@@ -493,4 +495,60 @@ it('verifies Ed25519 signed online responses, sends instance_id, shows H-14 warn
     TenantContext::set($tenant->id);
     expect($licenseService->isExpired($tenant->id))->toBeFalse();
     TenantContext::clear();
+});
+
+it('displays navbar alert when tenant license is invalid and hides it when active with tenant isolation', function (): void {
+    $keypair = sodium_crypto_sign_keypair();
+    $publicKey = sodium_crypto_sign_publickey($keypair);
+    $secretKey = sodium_crypto_sign_secretkey($keypair);
+
+    config()->set('license.enforced', false);
+    config()->set('license.public_key', base64_encode($publicKey));
+
+    $tenantValid = Tenant::query()->create(['code' => 'RS-NAV-OK', 'name' => 'RS Lisensi Aktif', 'subdomain' => 'nav-ok', 'is_active' => true]);
+    $tenantInvalid = Tenant::query()->create(['code' => 'RS-NAV-NO', 'name' => 'RS Belum Lisensi', 'subdomain' => 'nav-no', 'is_active' => true]);
+
+    $adminValid = setupClinicalActor($tenantValid, 'admin', 'admin.navok');
+    $adminInvalid = setupClinicalActor($tenantInvalid, 'admin', 'admin.navno');
+    $dokterInvalid = setupClinicalActor($tenantInvalid, 'dokter', 'dokter.navno');
+
+    // Activate license only for Tenant A
+    $validKey = LicenseService::signPayload([
+        'license_id' => 'lic-nav-001',
+        'issuer' => 'https://yankep.or.id',
+        'tenant_code' => 'RS-NAV-OK',
+        'edition' => 'enterprise',
+        'max_users' => 25,
+        'valid_to' => now()->addYear()->toDateString(),
+    ], $secretKey);
+
+    TenantContext::set($tenantValid->id, $tenantValid);
+    app(LicenseService::class)->activate($validKey, $adminValid->id);
+    TenantContext::clear();
+
+    // Tenant A (valid license) does not see the inactive license alert in navbar
+    $this->actingAs($adminValid)
+        ->withHeader('X-Tenant-Code', $tenantValid->code)
+        ->get('/')
+        ->assertOk()
+        ->assertDontSee('data-testid="navbar-license-alert"', false)
+        ->assertDontSee('Lisensi tidak aktif');
+
+    // Tenant B (invalid/missing license) Admin sees alert linking to Pengaturan RS
+    $this->actingAs($adminInvalid)
+        ->withHeader('X-Tenant-Code', $tenantInvalid->code)
+        ->get('/')
+        ->assertOk()
+        ->assertSee('data-testid="navbar-license-alert"', false)
+        ->assertSee('Lisensi tidak aktif')
+        ->assertSee(route('admin.master.settings.index', ['group' => 'system']), false);
+
+    // Tenant B non-admin sees alert linking to /license/activate
+    $this->actingAs($dokterInvalid)
+        ->withHeader('X-Tenant-Code', $tenantInvalid->code)
+        ->get('/')
+        ->assertOk()
+        ->assertSee('data-testid="navbar-license-alert"', false)
+        ->assertSee('Lisensi tidak aktif')
+        ->assertSee(route('license.activate'), false);
 });

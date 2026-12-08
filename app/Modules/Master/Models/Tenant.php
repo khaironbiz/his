@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Master\Models;
 
 use App\Modules\Master\Contracts\TenantSettingsInterface;
+use App\Modules\Master\Support\UiColorPalette;
 use App\Shared\Models\BaseGlobalModel;
 use App\Shared\Support\TenantContext;
 
@@ -82,5 +83,97 @@ class Tenant extends BaseGlobalModel
         }
 
         return $fallback;
+    }
+
+    /**
+     * Resolve active UI color palette configuration for this tenant.
+     *
+     * @return array{
+     *     preset: string,
+     *     custom_primary: string,
+     *     custom_accent: string,
+     *     light_bg_preset: string,
+     *     custom_light_bg: string,
+     *     sidebar_bg_preset: string,
+     *     custom_sidebar_bg: string,
+     *     sidebar_tone: string,
+     *     card_bg_preset: string,
+     *     custom_card_bg: string,
+     * }
+     */
+    public function uiColorConfig(): array
+    {
+        $preset = UiColorPalette::DEFAULT_PRESET;
+        $customPrimary = UiColorPalette::DEFAULT_PRIMARY_HEX;
+        $customAccent = UiColorPalette::DEFAULT_ACCENT_HEX;
+        $lightBgPreset = UiColorPalette::DEFAULT_LIGHT_BG_PRESET;
+        $customLightBg = UiColorPalette::DEFAULT_LIGHT_BG_HEX;
+        $sidebarBgPreset = UiColorPalette::DEFAULT_SIDEBAR_BG_PRESET;
+        $customSidebarBg = UiColorPalette::DEFAULT_SIDEBAR_BG_HEX;
+        $cardBgPreset = UiColorPalette::DEFAULT_CARD_BG_PRESET;
+        $customCardBg = UiColorPalette::DEFAULT_CARD_BG_HEX;
+
+        if ($this->exists && $this->id !== null && TenantContext::id() === $this->id && app()->bound(TenantSettingsInterface::class)) {
+            $settings = app(TenantSettingsInterface::class);
+            $preset = $settings->getString('ui.color_preset', UiColorPalette::DEFAULT_PRESET, $this->id);
+            $customPrimary = UiColorPalette::normalizeHex(
+                $settings->getString('ui.custom_primary_color', UiColorPalette::DEFAULT_PRIMARY_HEX, $this->id),
+                UiColorPalette::DEFAULT_PRIMARY_HEX,
+            );
+            $customAccent = UiColorPalette::normalizeHex(
+                $settings->getString('ui.custom_accent_color', UiColorPalette::DEFAULT_ACCENT_HEX, $this->id),
+                UiColorPalette::DEFAULT_ACCENT_HEX,
+            );
+            $lightBgPreset = $settings->getString('ui.light_bg_preset', UiColorPalette::DEFAULT_LIGHT_BG_PRESET, $this->id);
+            $customLightBg = UiColorPalette::normalizeHex(
+                $settings->getString('ui.custom_light_bg_color', UiColorPalette::DEFAULT_LIGHT_BG_HEX, $this->id),
+                UiColorPalette::DEFAULT_LIGHT_BG_HEX,
+            );
+            $sidebarBgPreset = $settings->getString('ui.sidebar_bg_preset', UiColorPalette::DEFAULT_SIDEBAR_BG_PRESET, $this->id);
+            $customSidebarBg = UiColorPalette::normalizeHex(
+                $settings->getString('ui.custom_sidebar_bg_color', UiColorPalette::DEFAULT_SIDEBAR_BG_HEX, $this->id),
+                UiColorPalette::DEFAULT_SIDEBAR_BG_HEX,
+            );
+            $cardBgPreset = $settings->getString('ui.card_bg_preset', UiColorPalette::DEFAULT_CARD_BG_PRESET, $this->id);
+            $customCardBg = UiColorPalette::normalizeHex(
+                $settings->getString('ui.custom_card_bg_color', UiColorPalette::DEFAULT_CARD_BG_HEX, $this->id),
+                UiColorPalette::DEFAULT_CARD_BG_HEX,
+            );
+        }
+
+        $effectiveSidebarHex = UiColorPalette::resolveSidebarBgHex($sidebarBgPreset, $customSidebarBg) ?? UiColorPalette::DEFAULT_SIDEBAR_BG_HEX;
+
+        return [
+            'preset' => $preset,
+            'custom_primary' => $customPrimary,
+            'custom_accent' => $customAccent,
+            'light_bg_preset' => $lightBgPreset,
+            'custom_light_bg' => $customLightBg,
+            'sidebar_bg_preset' => $sidebarBgPreset,
+            'custom_sidebar_bg' => $customSidebarBg,
+            'sidebar_tone' => UiColorPalette::isDarkHex($effectiveSidebarHex) ? 'dark' : 'light',
+            'card_bg_preset' => $cardBgPreset,
+            'custom_card_bg' => $customCardBg,
+        ];
+    }
+
+    /**
+     * Build inline CSS variable overrides for the tenant's active UI color palette.
+     */
+    public function uiColorThemeCss(): string
+    {
+        $config = $this->uiColorConfig();
+
+        return UiColorPalette::buildStyleCss(
+            $config['preset'],
+            $config['custom_primary'],
+            $config['custom_accent'],
+            $config['light_bg_preset'],
+            $config['custom_light_bg'],
+            $config['sidebar_bg_preset'],
+            $config['custom_sidebar_bg'],
+            $config['card_bg_preset'],
+            $config['custom_card_bg'],
+        );
     }
 }

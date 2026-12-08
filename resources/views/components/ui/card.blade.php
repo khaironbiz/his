@@ -4,7 +4,7 @@
     'padding' => true,
 ])
 
-<section {{ $attributes->merge([
+<section data-his-card {{ $attributes->merge([
     'class' => 'rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-colors duration-150 dark:border-slate-800 dark:bg-slate-900/80',
 ]) }}>
     @if ($title || isset($actions))

@@ -232,10 +232,18 @@ final class LicenseService
             $requestBody['active_users_count'] = $activeUsersCount;
         }
 
+        $apiKey = config('license.api_key');
+
         try {
-            $response = Http::acceptJson()
-                ->timeout($timeout)
-                ->post($endpoint, $requestBody);
+            $http = Http::acceptJson()->timeout($timeout);
+
+            if (is_string($apiKey) && trim($apiKey) !== '') {
+                $http = $http->withHeaders([
+                    'X-API-KEY' => trim($apiKey),
+                ]);
+            }
+
+            $response = $http->post($endpoint, $requestBody);
         } catch (Throwable) {
             return [
                 'valid' => false,

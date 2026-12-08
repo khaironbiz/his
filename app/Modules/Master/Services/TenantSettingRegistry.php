@@ -7,6 +7,7 @@ namespace App\Modules\Master\Services;
 use App\Modules\Master\Domain\DTOs\SettingDefinitionDto;
 use App\Modules\Master\Domain\Enums\TenantSettingGroup;
 use App\Modules\Master\Domain\Enums\TenantSettingValueType;
+use App\Modules\Master\Support\UiColorPalette;
 use Illuminate\Validation\Rule;
 
 /**
@@ -165,6 +166,96 @@ final class TenantSettingRegistry
             // =========================================================================
             // 2. UI — Tampilan & UX Neo-Medical
             // =========================================================================
+            new SettingDefinitionDto(
+                key: 'ui.color_preset',
+                group: TenantSettingGroup::UI,
+                label: 'Palet Warna Tampilan Website',
+                description: 'Pilih tema warna elegan bawaan atau mode Kustom untuk menyesuaikan identitas visual RS. Warna semantik klinis (Rose/Amber/Emerald) tetap terjaga.',
+                type: TenantSettingValueType::ENUM,
+                default: UiColorPalette::DEFAULT_PRESET,
+                rules: ['sometimes', 'required', Rule::in(UiColorPalette::validPresetKeys())],
+                options: UiColorPalette::selectOptions(),
+            ),
+            new SettingDefinitionDto(
+                key: 'ui.custom_primary_color',
+                group: TenantSettingGroup::UI,
+                label: 'Warna Utama Kustom (Light Mode)',
+                description: 'Warna utama tombol, navigasi aktif, dan aksen merek pada mode terang (format HEX #RRGGBB). Aktif saat palet diset ke Kustom.',
+                type: TenantSettingValueType::COLOR,
+                default: UiColorPalette::DEFAULT_PRIMARY_HEX,
+                rules: ['sometimes', 'required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                placeholder: '#0284C7',
+            ),
+            new SettingDefinitionDto(
+                key: 'ui.custom_accent_color',
+                group: TenantSettingGroup::UI,
+                label: 'Warna Aksen Kustom (Dark Mode & Gradien)',
+                description: 'Warna aksen sekunder untuk gradien logo dan tombol/sorotan pada mode gelap (format HEX #RRGGBB). Aktif saat palet diset ke Kustom.',
+                type: TenantSettingValueType::COLOR,
+                default: UiColorPalette::DEFAULT_ACCENT_HEX,
+                rules: ['sometimes', 'required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                placeholder: '#06B6D4',
+            ),
+            new SettingDefinitionDto(
+                key: 'ui.light_bg_preset',
+                group: TenantSettingGroup::UI,
+                label: 'Warna Latar Belakang Website (Light Mode)',
+                description: 'Pilih nuansa latar belakang kanvas aplikasi saat Light Mode aktif, atau pilih Kustom untuk warna HEX sendiri. Tidak memengaruhi Dark Mode.',
+                type: TenantSettingValueType::ENUM,
+                default: UiColorPalette::DEFAULT_LIGHT_BG_PRESET,
+                rules: ['sometimes', 'required', Rule::in(UiColorPalette::validLightBgPresetKeys())],
+                options: UiColorPalette::lightBgSelectOptions(),
+            ),
+            new SettingDefinitionDto(
+                key: 'ui.custom_light_bg_color',
+                group: TenantSettingGroup::UI,
+                label: 'Warna Latar Belakang Kustom (Light Mode)',
+                description: 'Warna latar belakang kustom kanvas aplikasi pada Light Mode (format HEX #RRGGBB). Disarankan warna cerah/pastel agar teks dan kartu tetap kontras.',
+                type: TenantSettingValueType::COLOR,
+                default: UiColorPalette::DEFAULT_LIGHT_BG_HEX,
+                rules: ['sometimes', 'required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                placeholder: '#F8FAFC',
+            ),
+            new SettingDefinitionDto(
+                key: 'ui.sidebar_bg_preset',
+                group: TenantSettingGroup::UI,
+                label: 'Warna Sidebar Navigasi (Light Mode)',
+                description: 'Pilih gaya sidebar terang lembut atau sidebar gelap eksekutif (teks & ikon otomatis menyesuaikan kontras), atau Kustom HEX.',
+                type: TenantSettingValueType::ENUM,
+                default: UiColorPalette::DEFAULT_SIDEBAR_BG_PRESET,
+                rules: ['sometimes', 'required', Rule::in(UiColorPalette::validSidebarBgPresetKeys())],
+                options: UiColorPalette::sidebarBgSelectOptions(),
+            ),
+            new SettingDefinitionDto(
+                key: 'ui.custom_sidebar_bg_color',
+                group: TenantSettingGroup::UI,
+                label: 'Warna Sidebar Kustom (HEX)',
+                description: 'Warna kustom latar belakang sidebar navigasi pada Light Mode (format HEX #RRGGBB). Kontras teks otomatis beralih terang jika warna gelap.',
+                type: TenantSettingValueType::COLOR,
+                default: UiColorPalette::DEFAULT_SIDEBAR_BG_HEX,
+                rules: ['sometimes', 'required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                placeholder: '#FFFFFF',
+            ),
+            new SettingDefinitionDto(
+                key: 'ui.card_bg_preset',
+                group: TenantSettingGroup::UI,
+                label: 'Warna Permukaan Card (Light Mode)',
+                description: 'Pilih warna permukaan kartu konten & KPI pada Light Mode, atau Kustom HEX.',
+                type: TenantSettingValueType::ENUM,
+                default: UiColorPalette::DEFAULT_CARD_BG_PRESET,
+                rules: ['sometimes', 'required', Rule::in(UiColorPalette::validCardBgPresetKeys())],
+                options: UiColorPalette::cardBgSelectOptions(),
+            ),
+            new SettingDefinitionDto(
+                key: 'ui.custom_card_bg_color',
+                group: TenantSettingGroup::UI,
+                label: 'Warna Card Kustom (HEX)',
+                description: 'Warna kustom permukaan kartu pada Light Mode (format HEX #RRGGBB). Disarankan warna putih atau pastel sangat terang.',
+                type: TenantSettingValueType::COLOR,
+                default: UiColorPalette::DEFAULT_CARD_BG_HEX,
+                rules: ['sometimes', 'required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+                placeholder: '#FFFFFF',
+            ),
             new SettingDefinitionDto(
                 key: 'ui.default_theme',
                 group: TenantSettingGroup::UI,

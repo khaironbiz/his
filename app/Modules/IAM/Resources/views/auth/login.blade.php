@@ -23,6 +23,7 @@
         })();
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <x-ui.theme-palette :tenant="$tenant" />
 </head>
 <body
     x-data="hisShell({ defaultTheme: @js($defaultTheme), allowToggle: @js($allowThemeToggle) })"

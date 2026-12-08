@@ -468,14 +468,8 @@ final class RoleNavigationBuilder
                         [
                             'label' => 'Pengaturan RS',
                             'url' => route('admin.master.settings.index'),
-                            'active' => request()->routeIs('admin.master.settings.*'),
+                            'active' => request()->routeIs('admin.master.settings.*', 'license.*'),
                             'badge' => 'CFG',
-                        ],
-                        [
-                            'label' => 'Lisensi (yankep.or.id)',
-                            'url' => route('license.activate'),
-                            'active' => request()->routeIs('license.*'),
-                            'badge' => 'KEY',
                         ],
                     ],
                 ],

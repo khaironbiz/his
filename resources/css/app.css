@@ -30,6 +30,76 @@
     }
 }
 
+/* Tenant Light Mode Surface Overrides (never affects Dark Mode) */
+html:not(.dark) body {
+    background-color: var(--his-light-bg, var(--color-slate-50));
+}
+
+html:not(.dark) aside[data-his-sidebar] {
+    background-color: var(--his-sidebar-bg, #ffffff);
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] {
+    border-color: rgb(255 255 255 / 0.1);
+    color: #e2e8f0;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] > div {
+    border-color: rgb(255 255 255 / 0.1);
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] a.text-slate-700,
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] a.text-slate-600,
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] nav a:not(.bg-sky-50) {
+    color: #cbd5e1;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] nav a:not(.bg-sky-50):hover {
+    background-color: rgb(255 255 255 / 0.08);
+    color: #ffffff;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] nav a.bg-sky-50 {
+    background-color: rgb(255 255 255 / 0.14);
+    color: #ffffff;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] nav button {
+    color: #94a3b8;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] nav button:hover {
+    background-color: rgb(255 255 255 / 0.08);
+    color: #f8fafc;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] nav button span.bg-slate-100 {
+    background-color: rgb(255 255 255 / 0.12);
+    color: #cbd5e1;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] > div:first-child p.text-slate-900 {
+    color: #ffffff;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] > div:first-child p.text-sky-600 {
+    color: var(--color-cyan-300);
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] > div:first-child button {
+    color: #94a3b8;
+}
+
+html:not(.dark) aside[data-his-sidebar][data-sidebar-tone="dark"] > div:first-child button:hover {
+    background-color: rgb(255 255 255 / 0.1);
+    color: #ffffff;
+}
+
+html:not(.dark) [data-his-card],
+html:not(.dark) main .rounded-2xl.bg-white {
+    background-color: var(--his-card-bg, #ffffff);
+}
+
 /* SweetAlert2 — Neo-Medical Minimalism (Light & Dark Dual Theme) */
 .his-swal-popup {
     border-radius: 1rem !important;

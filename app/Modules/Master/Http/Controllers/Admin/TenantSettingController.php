@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Master\Domain\Enums\TenantSettingGroup;
 use App\Modules\Master\Http\Requests\UpdateTenantSettingGroupRequest;
 use App\Modules\Master\Services\TenantSettingService;
+use App\Modules\Master\Support\UiColorPalette;
 use App\Shared\Services\LicenseService;
 use App\Shared\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,11 @@ final class TenantSettingController extends Controller
             'recentLogs' => $this->settingService->recentAuditLogs(10),
             'tenant' => TenantContext::tenant(),
             'licenseState' => $this->licenseService->currentStatus(),
+            'portalUrl' => (string) config('license.portal_url', 'https://yankep.or.id'),
+            'colorPresets' => UiColorPalette::presets(),
+            'lightBgPresets' => UiColorPalette::lightBgPresets(),
+            'sidebarBgPresets' => UiColorPalette::sidebarBgPresets(),
+            'cardBgPresets' => UiColorPalette::cardBgPresets(),
         ]);
     }
 
@@ -73,5 +79,21 @@ final class TenantSettingController extends Controller
         return redirect()
             ->route('admin.master.settings.index', ['group' => $groupEnum->value])
             ->with('status', $message);
+    }
+
+    public function activateLicense(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'license_key' => ['required', 'string', 'min:8'],
+        ]);
+
+        $this->licenseService->activate(
+            rawKey: (string) $validated['license_key'],
+            actorUserId: $request->user()?->id,
+        );
+
+        return redirect()
+            ->route('admin.master.settings.index', ['group' => TenantSettingGroup::SYSTEM->value])
+            ->with('status', 'License Key resmi dari yankep.or.id berhasil diaktivasi.');
     }
 }

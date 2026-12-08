@@ -605,6 +605,7 @@ final class TenantSettingService implements TenantSettingsInterface
             TenantSettingValueType::BOOLEAN => is_bool($value) ? $value : filter_var($value, FILTER_VALIDATE_BOOLEAN),
             TenantSettingValueType::INTEGER => is_numeric($value) ? (int) $value : 0,
             TenantSettingValueType::FLOAT => is_numeric($value) ? round((float) $value, 2) : 0.0,
+            TenantSettingValueType::COLOR => is_scalar($value) ? strtoupper(trim((string) $value)) : '',
             TenantSettingValueType::STRING,
             TenantSettingValueType::TEXT,
             TenantSettingValueType::ENUM,

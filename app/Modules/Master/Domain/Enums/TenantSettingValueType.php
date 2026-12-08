@@ -15,4 +15,5 @@ enum TenantSettingValueType: string
     case SECRET = 'secret';
     case EMAIL = 'email';
     case URL = 'url';
+    case COLOR = 'color';
 }

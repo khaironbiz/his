@@ -142,6 +142,7 @@ Route::middleware(['auth', 'role:admin'])
 
         Route::prefix('settings')->group(function (): void {
             Route::get('/', [TenantSettingController::class, 'index'])->name('admin.master.settings.index');
+            Route::post('/license/activate', [TenantSettingController::class, 'activateLicense'])->name('admin.master.settings.license.activate');
             Route::put('/{group}', [TenantSettingController::class, 'updateGroup'])->name('admin.master.settings.update-group');
             Route::post('/{group}/reset', [TenantSettingController::class, 'resetGroup'])->name('admin.master.settings.reset-group');
         });

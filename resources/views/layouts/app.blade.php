@@ -2,6 +2,7 @@
     $tenant = \App\Shared\Support\TenantContext::tenant();
     $defaultTheme = $tenant ? $tenant->defaultTheme() : config('his.ui.default_theme', 'light');
     $allowThemeToggle = $tenant ? $tenant->allowsUserThemeToggle() : config('his.ui.allow_user_theme_toggle', true);
+    $sidebarTone = $tenant ? $tenant->uiColorConfig()['sidebar_tone'] : 'light';
     $tenantName = $tenant?->name ?? config('app.name');
     $tenantCode = $tenant?->code ?? 'GLOBAL';
 
@@ -16,6 +17,13 @@
     $hasMultipleTenants = $accessibleTenants->count() > 1;
     $navSections = \App\Shared\Support\RoleNavigationBuilder::forUser($authUser, $activeRoleCode);
     $commandPaletteData = \App\Shared\Support\RoleNavigationBuilder::commandPaletteData($authUser, $activeRoleCode, $accessibleTenants->all());
+    $licenseStatus = $tenant
+        ? app(\App\Shared\Services\LicenseService::class)->currentStatus()
+        : null;
+    $licenseInvalid = is_array($licenseStatus) && empty($licenseStatus['valid']);
+    $licenseAlertUrl = ($authUser && \App\Shared\Support\ActiveRoleContext::hasActiveRole($authUser, 'admin'))
+        ? route('admin.master.settings.index', ['group' => 'system'])
+        : route('license.activate');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full antialiased">
@@ -38,6 +46,7 @@
     </script>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <x-ui.theme-palette :tenant="$tenant" />
 </head>
 <body
     x-data="hisShell({
@@ -61,6 +70,8 @@
 
     {{-- Adaptive Sidebar --}}
     <aside
+        data-his-sidebar
+        data-sidebar-tone="{{ $sidebarTone }}"
         :class="[
             sidebarCollapsed ? 'lg:w-20' : 'lg:w-64',
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
@@ -360,6 +371,21 @@
             </div>
 
             <div class="flex items-center gap-2">
+                @if ($licenseInvalid)
+                    <a
+                        href="{{ $licenseAlertUrl }}"
+                        role="alert"
+                        data-testid="navbar-license-alert"
+                        title="{{ $licenseStatus['reason'] ?? 'Lisensi rumah sakit belum aktif atau tidak valid.' }}"
+                        class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-2.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25 sm:px-3"
+                    >
+                        <svg class="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                        </svg>
+                        <span>Lisensi tidak aktif</span>
+                    </a>
+                @endif
+
                 {{-- Command Palette Trigger (Ctrl+K) --}}
                 <button
                     type="button"
@@ -419,24 +445,19 @@
 
         {{-- Page Content (Full-Width Fluid & Responsive) --}}
         <main class="w-full flex-1 p-3 sm:p-4 lg:p-6">
-            @if ($tenant && auth()->check())
-                @php
-                    $licenseBanner = app(\App\Shared\Services\LicenseService::class)->currentStatus();
-                @endphp
-                @if (! empty($licenseBanner['expiring_soon']))
-                    <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
-                        <p>
-                            <span class="font-semibold">Peringatan Masa Berlaku Lisensi (H-{{ $licenseBanner['days_remaining'] }}):</span>
-                            Lisensi RS berlaku hingga <span class="font-mono font-semibold">{{ $licenseBanner['valid_to'] }}</span>.
-                            Segera perpanjang di <a href="{{ config('license.portal_url', 'https://yankep.or.id') }}" target="_blank" rel="noopener noreferrer" class="font-semibold underline">yankep.or.id</a> agar login tidak terhenti.
-                        </p>
-                        @if (\App\Shared\Support\ActiveRoleContext::hasActiveRole($authUser, 'admin'))
-                            <a href="{{ route('license.activate') }}" class="rounded-lg bg-amber-600 px-3 py-1 font-semibold text-white hover:bg-amber-500">
-                                Perpanjang Lisensi
-                            </a>
-                        @endif
-                    </div>
-                @endif
+            @if ($tenant && auth()->check() && ! empty($licenseStatus['expiring_soon']))
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                    <p>
+                        <span class="font-semibold">Peringatan Masa Berlaku Lisensi (H-{{ $licenseStatus['days_remaining'] }}):</span>
+                        Lisensi RS berlaku hingga <span class="font-mono font-semibold">{{ $licenseStatus['valid_to'] }}</span>.
+                        Segera perpanjang di <a href="{{ config('license.portal_url', 'https://yankep.or.id') }}" target="_blank" rel="noopener noreferrer" class="font-semibold underline">yankep.or.id</a> agar login tidak terhenti.
+                    </p>
+                    @if (\App\Shared\Support\ActiveRoleContext::hasActiveRole($authUser, 'admin'))
+                        <a href="{{ route('admin.master.settings.index', ['group' => 'system']) }}" class="rounded-lg bg-amber-600 px-3 py-1 font-semibold text-white hover:bg-amber-500">
+                            Perpanjang Lisensi
+                        </a>
+                    @endif
+                </div>
             @endif
             @yield('content')
         </main>
