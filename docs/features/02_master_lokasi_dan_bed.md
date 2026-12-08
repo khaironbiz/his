@@ -23,6 +23,7 @@ Memungkinkan Admin RS mengelola seluruh hierarki fisik lokasi rumah sakit di dal
 | `phone`, `email` | `VARCHAR NULL` | `Location.telecom` |
 | `organization_id` | `UUID NULL FK` | `Location.managingOrganization` (`Organization/{fhir_id\|id}`) |
 | `parent_id` | `UUID NULL FK` | `Location.partOf` (`Location/{fhir_id\|id}`) |
+| `room_tariff_id` | `UUID NULL FK` | Tautan 1 tarif kamar rawat inap (`billing.tariffs`) khusus untuk `physical_type = 'ro'`; lokasi `bd` mewarisi otomatis dari ruangan induk (`docs/features/11_tarif_kamar_dan_bed_rawat_inap.md`) |
 | `fhir_id` | `VARCHAR(64) NULL` | `Location.id` (SATUSEHAT Location ID) |
 | `fhir_payload` | `JSONB NULL` | Resource JSON HL7 FHIR R4 `Location` lengkap |
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Clinical\Http\Controllers\Admission;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Billing\Contracts\InpatientRoomTariffReaderInterface;
 use App\Modules\Clinical\Domain\Enums\FhirEncounterClass;
 use App\Modules\Clinical\Domain\Enums\FhirEncounterPriority;
 use App\Modules\Clinical\Domain\Enums\FhirEncounterStatus;
@@ -29,6 +30,7 @@ final class EncounterController extends Controller
         private readonly EncounterAdmissionService $encounterService,
         private readonly EncounterMasterLookupInterface $masterLookup,
         private readonly PatientLookupInterface $patientLookup,
+        private readonly InpatientRoomTariffReaderInterface $roomTariffReader,
     ) {}
 
     public function index(Request $request): View
@@ -84,6 +86,13 @@ final class EncounterController extends Controller
             FhirLocationOperationalStatus::UNOCCUPIED,
         );
 
+        $bedTariffIds = $availableBeds
+            ->map(static fn ($bed): ?string => $bed->effectiveRoomTariffId())
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         return view('clinical::admission.encounters.index', [
             'encounters' => $encounters,
             'stats' => $stats,
@@ -91,6 +100,7 @@ final class EncounterController extends Controller
             'practitioners' => $this->masterLookup->listActivePractitioners(),
             'outpatientLocations' => $outpatientLocations,
             'availableBeds' => $availableBeds,
+            'bedTariffMap' => $this->roomTariffReader->findRoomTariffsByIds($bedTariffIds),
             'organizations' => $this->masterLookup->listActiveOrganizations(),
             'payers' => $this->masterLookup->listActivePayers(),
             'classes' => FhirEncounterClass::cases(),
@@ -129,10 +139,22 @@ final class EncounterController extends Controller
             ? $this->masterLookup->listActiveLocations([FhirLocationPhysicalType::BD], FhirLocationOperationalStatus::UNOCCUPIED)
             : $this->masterLookup->listActiveLocations([FhirLocationPhysicalType::RO, FhirLocationPhysicalType::WA, FhirLocationPhysicalType::AREA, FhirLocationPhysicalType::BD]);
 
+        $tariffIds = collect([$encounter->location?->effectiveRoomTariffId()])
+            ->merge($transferLocations->map(static fn ($loc): ?string => $loc->effectiveRoomTariffId()))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $tariffMap = $this->roomTariffReader->findRoomTariffsByIds($tariffIds);
+        $activeTariffId = $encounter->location?->effectiveRoomTariffId();
+
         return view('clinical::admission.encounters.show', [
             'encounter' => $encounter,
             'allowedTransitions' => $encounter->status->allowedTransitions($encounter->class),
             'transferLocations' => $transferLocations,
+            'activeRoomTariff' => $activeTariffId ? ($tariffMap[$activeTariffId] ?? null) : null,
+            'tariffMap' => $tariffMap,
             'practitioners' => $this->masterLookup->listActivePractitioners(),
             'fhirJson' => $this->encounterService->buildFhirJson($encounter),
         ]);

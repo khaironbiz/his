@@ -7,7 +7,9 @@ namespace App\Providers;
 use App\Modules\Accounting\Listeners\PostCogsJournalOnMedicationDispensed;
 use App\Modules\Audit\Contracts\AuditEventLoggerInterface;
 use App\Modules\Audit\Services\AuditEventLogger;
+use App\Modules\Billing\Contracts\InpatientRoomTariffReaderInterface;
 use App\Modules\Billing\Listeners\CreateChargeItemsOnMedicationDispensed;
+use App\Modules\Billing\Services\InpatientTariffService;
 use App\Modules\Clinical\Contracts\PatientAllergyCheckerInterface;
 use App\Modules\Clinical\Domain\Events\AppointmentBooked;
 use App\Modules\Clinical\Domain\Events\AppointmentCancelled;
@@ -74,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(OrganizationScopeInterface::class, OrganizationScopeService::class);
         $this->app->singleton(TenantSettingsInterface::class, TenantSettingService::class);
         $this->app->singleton(PatientLookupInterface::class, PatientLookupService::class);
+        $this->app->singleton(InpatientRoomTariffReaderInterface::class, InpatientTariffService::class);
     }
 
     public function boot(): void

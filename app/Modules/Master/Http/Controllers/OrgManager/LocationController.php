@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Master\Http\Controllers\OrgManager;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Billing\Contracts\InpatientRoomTariffReaderInterface;
 use App\Modules\Master\Contracts\OrganizationScopeInterface;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
@@ -22,6 +23,7 @@ final class LocationController extends Controller
     public function __construct(
         private readonly OrganizationScopeInterface $organizationScope,
         private readonly LocationService $locationService,
+        private readonly InpatientRoomTariffReaderInterface $roomTariffReader,
     ) {}
 
     public function index(Request $request): View
@@ -45,11 +47,20 @@ final class LocationController extends Controller
                 ->orderBy('code')
                 ->get(['id', 'code', 'name']);
 
+        $tariffIds = $locations
+            ->map(static fn (Location $loc): ?string => $loc->effectiveRoomTariffId())
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         return view('master::org_manager.locations.index', [
             'locations' => $locations,
             'organizations' => $organizations,
             'physicalTypes' => FhirLocationPhysicalType::cases(),
             'operationalStatuses' => FhirLocationOperationalStatus::cases(),
+            'roomTariffs' => $this->roomTariffReader->listActiveRoomTariffs(),
+            'tariffMap' => $this->roomTariffReader->findRoomTariffsByIds($tariffIds),
         ]);
     }
 

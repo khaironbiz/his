@@ -25,5 +25,6 @@ final readonly class SaveLocationDto
         public ?float $altitude = null,
         public ?string $phone = null,
         public ?string $email = null,
+        public ?string $roomTariffId = null,
     ) {}
 }

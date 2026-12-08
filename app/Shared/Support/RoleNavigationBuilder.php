@@ -413,6 +413,12 @@ final class RoleNavigationBuilder
                             'active' => request()->routeIs('admin.master.locations.*'),
                             'badge' => 'BED',
                         ],
+                        [
+                            'label' => 'Tarif Kamar RI',
+                            'url' => route('admin.billing.inpatient_tariffs.index'),
+                            'active' => request()->routeIs('admin.billing.inpatient_tariffs.*'),
+                            'badge' => 'TARIF',
+                        ],
                     ],
                 ],
                 [

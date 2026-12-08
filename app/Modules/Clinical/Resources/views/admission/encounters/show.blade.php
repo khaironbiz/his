@@ -86,6 +86,12 @@
                     <dd class="mt-0.5 font-medium text-slate-900 dark:text-white">
                         {{ $encounter->location?->parent?->name ? $encounter->location->parent->name.' → ' : '' }}{{ $encounter->location?->name ?? '-' }}
                     </dd>
+                    @if ($activeRoomTariff)
+                        <dd class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                            <x-ui.badge :variant="$activeRoomTariff->careClass->badgeVariant()">{{ $activeRoomTariff->careClass->label() }}</x-ui.badge>
+                            <span class="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300">{{ $activeRoomTariff->formattedAmount() }} / malam</span>
+                        </dd>
+                    @endif
                 </div>
                 <div>
                     <dt class="text-xs text-slate-500 dark:text-slate-400">DPJP</dt>
@@ -243,8 +249,10 @@
                             <option value="">— Pilih Lokasi / Bed Tujuan —</option>
                             @foreach ($transferLocations as $loc)
                                 @if ($loc->id !== $encounter->location_id)
+                                    @php($locTariffId = $loc->effectiveRoomTariffId())
+                                    @php($locTariff = $locTariffId ? ($tariffMap[$locTariffId] ?? null) : null)
                                     <option value="{{ $loc->id }}" @selected(old('location_id') === $loc->id)>
-                                        {{ $loc->parent?->name ? $loc->parent->name.' / ' : '' }}{{ $loc->name }} ({{ $loc->code }})
+                                        {{ $loc->parent?->name ? $loc->parent->name.' / ' : '' }}{{ $loc->name }} ({{ $loc->code }})@if ($locTariff) — [{{ $locTariff->careClass->label() }} • {{ $locTariff->formattedAmount() }}/malam]@endif
                                     </option>
                                 @endif
                             @endforeach

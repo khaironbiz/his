@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             CodeSystemSeeder::class,
             ProfessionSeeder::class,
             IamSeeder::class,
+            InpatientTariffSeeder::class,
             ClinicalDemoSeeder::class,
             AccountingCoaSeeder::class,
         ]);

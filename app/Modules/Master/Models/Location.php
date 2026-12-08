@@ -17,7 +17,7 @@ class Location extends BaseTenantModel
     protected $table = 'master.locations';
 
     protected $fillable = [
-        'tenant_id', 'parent_id', 'organization_id', 'code', 'name', 'description',
+        'tenant_id', 'parent_id', 'organization_id', 'room_tariff_id', 'code', 'name', 'description',
         'physical_type', 'mode', 'fhir_status', 'operational_status', 'status',
         'fhir_id', 'longitude', 'latitude', 'altitude', 'phone', 'email', 'fhir_payload',
     ];
@@ -90,5 +90,44 @@ class Location extends BaseTenantModel
         return $this->hasMany(HealthcareServiceLocation::class, 'location_id')
             ->orderByDesc('is_primary')
             ->orderBy('sort_order');
+    }
+
+    /**
+     * Resolve the room (`physical_type = 'ro'`) that governs this location's inpatient tariff.
+     * - For a Room (`ro`), it is the room itself (each room has at most one tariff).
+     * - For a Bed (`bd`), it walks up `parent` to the enclosing Room so bed price always follows the room's price.
+     * - For other location types (`si`, `bu`, `lvl`, `wa`, `area`), returns null.
+     */
+    public function effectiveRoomLocation(): ?self
+    {
+        if ($this->physical_type === FhirLocationPhysicalType::RO) {
+            return $this;
+        }
+
+        if ($this->physical_type !== FhirLocationPhysicalType::BD) {
+            return null;
+        }
+
+        $cursor = $this->relationLoaded('parent') ? $this->parent : $this->parent()->first();
+        $depth = 0;
+
+        while ($cursor !== null && $depth < 5) {
+            if ($cursor->physical_type === FhirLocationPhysicalType::RO) {
+                return $cursor;
+            }
+
+            $cursor = $cursor->relationLoaded('parent') ? $cursor->parent : $cursor->parent()->first();
+            $depth++;
+        }
+
+        return null;
+    }
+
+    /**
+     * Effective inpatient room tariff UUID (direct for Room, inherited from parent Room for Bed).
+     */
+    public function effectiveRoomTariffId(): ?string
+    {
+        return $this->effectiveRoomLocation()?->room_tariff_id;
     }
 }

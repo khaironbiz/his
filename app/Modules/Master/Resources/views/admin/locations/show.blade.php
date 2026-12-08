@@ -15,6 +15,7 @@
             physical_type: '{{ old('physical_type', $location->physical_type->value) }}',
             organization_id: '{{ old('organization_id', $location->organization_id ?? '') }}',
             parent_id: '{{ old('parent_id', $location->parent_id ?? '') }}',
+            room_tariff_id: '{{ old('room_tariff_id', $location->room_tariff_id ?? '') }}',
             operational_status: '{{ old('operational_status', $location->operational_status->value) }}',
             mode: '{{ old('mode', $location->mode ?? 'instance') }}',
             fhir_status: '{{ old('fhir_status', $location->fhir_status ?? 'active') }}',
@@ -26,6 +27,7 @@
             latitude: '{{ old('latitude', $location->latitude ?? '') }}',
             altitude: '{{ old('altitude', $location->altitude ?? '') }}'
         },
+        childPhysicalType: '{{ old('physical_type', $suggestedChildType->value) }}',
         fhirModalOpen: false,
         fhirPreview: '',
         openEdit(loc, updateUrl) {
@@ -36,6 +38,7 @@
                 physical_type: loc.physical_type ?? 'bu',
                 organization_id: loc.organization_id ?? '',
                 parent_id: loc.parent_id ?? '',
+                room_tariff_id: loc.room_tariff_id ?? '',
                 operational_status: loc.operational_status ?? 'U',
                 mode: loc.mode ?? 'instance',
                 fhir_status: loc.fhir_status ?? 'active',
@@ -184,6 +187,31 @@
                 </dd>
             </div>
 
+            @if (in_array($location->physical_type, [\App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::RO, \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD], true))
+                <div class="rounded-xl border border-sky-200/80 bg-sky-50/40 p-3.5 sm:col-span-2 lg:col-span-4 dark:border-cyan-500/30 dark:bg-cyan-500/5">
+                    <dt class="text-xs font-medium text-sky-800 dark:text-cyan-300">
+                        {{ $location->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD ? 'Kelas & Tarif Bed (Mengikuti Ruangan Induk)' : 'Kelas & Tarif Kamar Rawat Inap (1 Tarif per Ruangan)' }}
+                    </dt>
+                    <dd class="mt-1.5 flex flex-wrap items-center gap-3 text-sm">
+                        @if ($effectiveTariff)
+                            <x-ui.badge :variant="$effectiveTariff->careClass->badgeVariant()">{{ $effectiveTariff->careClass->label() }}</x-ui.badge>
+                            <span class="font-mono font-bold tabular-nums text-slate-900 dark:text-white">{{ $effectiveTariff->formattedAmount() }} <span class="font-sans text-xs font-normal text-slate-500">/ malam</span></span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">({{ $effectiveTariff->code }} — {{ $effectiveTariff->name }})</span>
+                            @if ($location->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD && $effectiveRoom)
+                                <span class="text-xs text-slate-500 dark:text-slate-400">
+                                    • Mengikuti ruangan:
+                                    <a href="{{ route('admin.master.locations.show', $effectiveRoom) }}" class="font-medium text-sky-600 hover:underline dark:text-cyan-400">{{ $effectiveRoom->code }} — {{ $effectiveRoom->name }}</a>
+                                </span>
+                            @endif
+                        @else
+                            <span class="text-xs text-slate-500 dark:text-slate-400">
+                                {{ $location->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD ? 'Ruangan induk belum memiliki tarif kamar rawat inap.' : 'Belum ditetapkan (ruang non-rawat inap atau tarif belum dipilih).' }}
+                            </span>
+                        @endif
+                    </dd>
+                </div>
+            @endif
+
             @if ($location->description)
                 <div class="rounded-xl border border-slate-200/80 p-3.5 sm:col-span-2 lg:col-span-4 dark:border-slate-800">
                     <dt class="text-xs text-slate-400">Deskripsi</dt>
@@ -261,6 +289,7 @@
                     <tr>
                         <th class="py-3 pr-4">Kode &amp; Nama Sub-Lokasi</th>
                         <th class="px-4 py-3">Tipe Fisik</th>
+                        <th class="px-4 py-3">Kelas &amp; Tarif</th>
                         <th class="px-4 py-3">Sub-Lokasi (Nested Child)</th>
                         <th class="px-4 py-3">Status Operasional (v2-0116)</th>
                         <th class="py-3 pl-4 text-right">Aksi</th>
@@ -289,6 +318,20 @@
                             </td>
                             <td class="px-4 py-3">
                                 <x-ui.badge variant="neutral">{{ $child->physical_type->value }} — {{ $child->physical_type->display() }}</x-ui.badge>
+                            </td>
+                            <td class="px-4 py-3 text-xs">
+                                @php($childEffectiveTariff = $child->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD ? $effectiveTariff : ($child->room_tariff_id ? ($tariffMap[$child->room_tariff_id] ?? null) : null))
+                                @if ($childEffectiveTariff)
+                                    <div class="space-y-0.5">
+                                        <x-ui.badge :variant="$childEffectiveTariff->careClass->badgeVariant()">{{ $childEffectiveTariff->careClass->label() }}</x-ui.badge>
+                                        <p class="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-100">{{ $childEffectiveTariff->formattedAmount() }}</p>
+                                        @if ($child->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD)
+                                            <p class="text-[10px] text-slate-400">Mengikuti ruang ini</p>
+                                        @endif
+                                    </div>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
                             <td class="px-4 py-3 text-xs">
                                 @if ($child->children->isNotEmpty())
@@ -350,7 +393,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-8 text-center text-xs text-slate-500">
+                            <td colspan="6" class="py-8 text-center text-xs text-slate-500">
                                 Belum ada location child di bawah <strong>{{ $location->name }}</strong>.
                             </td>
                         </tr>
@@ -385,7 +428,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Tipe Fisik (HL7) *</label>
-                    <select name="physical_type" required class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                    <select name="physical_type" x-model="childPhysicalType" required class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
                         @foreach ($physicalTypes as $pt)
                             <option value="{{ $pt->value }}" @selected(old('physical_type', $suggestedChildType->value) === $pt->value)>
                                 {{ $pt->value }} — {{ $pt->labelId() }}
@@ -410,6 +453,25 @@
                         </option>
                     @endforeach
                 </select>
+            </div>
+
+            <div x-show="childPhysicalType === 'ro'" x-cloak class="rounded-xl border border-sky-200 bg-sky-50/60 p-3 dark:border-cyan-500/30 dark:bg-cyan-500/10">
+                <label class="block text-xs font-semibold text-sky-900 dark:text-cyan-200">Tarif Kamar Rawat Inap (1 Tarif per Ruangan)</label>
+                <select name="room_tariff_id" :disabled="childPhysicalType !== 'ro'" class="mt-1.5 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                    <option value="">-- Non-Rawat Inap / Belum Ditetapkan --</option>
+                    @foreach ($roomTariffs as $rt)
+                        <option value="{{ $rt->id }}" @selected(old('room_tariff_id') === $rt->id)>{{ $rt->displayLabel() }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div x-show="childPhysicalType === 'bd'" x-cloak class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                Harga Bed otomatis mengikuti tarif ruangan induk
+                @if ($effectiveTariff)
+                    (<strong>{{ $effectiveTariff->careClass->label() }} — {{ $effectiveTariff->formattedAmount() }}/malam</strong>).
+                @else
+                    .
+                @endif
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -506,6 +568,20 @@
                         @endforeach
                     </select>
                 </div>
+            </div>
+
+            <div x-show="editForm.physical_type === 'ro'" x-cloak class="rounded-xl border border-sky-200 bg-sky-50/60 p-3 dark:border-cyan-500/30 dark:bg-cyan-500/10">
+                <label class="block text-xs font-semibold text-sky-900 dark:text-cyan-200">Tarif Kamar Rawat Inap (1 Tarif per Ruangan)</label>
+                <select name="room_tariff_id" x-model="editForm.room_tariff_id" :disabled="editForm.physical_type !== 'ro'" class="mt-1.5 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                    <option value="">-- Non-Rawat Inap / Belum Ditetapkan --</option>
+                    @foreach ($roomTariffs as $rt)
+                        <option value="{{ $rt->id }}">{{ $rt->displayLabel() }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div x-show="editForm.physical_type === 'bd'" x-cloak class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                Harga Bed otomatis mengikuti tarif ruangan induk (<code>partOf</code>) dan tidak dapat diatur terpisah.
             </div>
 
             <div class="grid grid-cols-2 gap-3">

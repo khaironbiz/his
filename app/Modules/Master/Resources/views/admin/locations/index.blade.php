@@ -15,6 +15,7 @@
             physical_type: '{{ old('physical_type', 'bu') }}',
             organization_id: '{{ old('organization_id', '') }}',
             parent_id: '{{ old('parent_id', '') }}',
+            room_tariff_id: '{{ old('room_tariff_id', '') }}',
             operational_status: '{{ old('operational_status', 'U') }}',
             mode: '{{ old('mode', 'instance') }}',
             fhir_status: '{{ old('fhir_status', 'active') }}',
@@ -29,7 +30,7 @@
         openCreate() {
             this.isEdit = false;
             this.formAction = '{{ route('admin.master.locations.store') }}';
-            this.form = { code: '', name: '', physical_type: 'bu', organization_id: '', parent_id: '', operational_status: 'U', mode: 'instance', fhir_status: 'active', fhir_id: '', description: '', longitude: '', latitude: '', altitude: '' };
+            this.form = { code: '', name: '', physical_type: 'bu', organization_id: '', parent_id: '', room_tariff_id: '', operational_status: 'U', mode: 'instance', fhir_status: 'active', fhir_id: '', description: '', longitude: '', latitude: '', altitude: '' };
             this.locDrawerOpen = true;
         },
         openEdit(loc, updateUrl) {
@@ -41,6 +42,7 @@
                 physical_type: loc.physical_type ?? 'bu',
                 organization_id: loc.organization_id ?? '',
                 parent_id: loc.parent_id ?? '',
+                room_tariff_id: loc.room_tariff_id ?? '',
                 operational_status: loc.operational_status ?? 'U',
                 mode: loc.mode ?? 'instance',
                 fhir_status: loc.fhir_status ?? 'active',
@@ -102,6 +104,7 @@
                     <tr>
                         <th class="py-3 pr-4">Kode &amp; Nama Lokasi</th>
                         <th class="px-4 py-3">Tipe Fisik</th>
+                        <th class="px-4 py-3">Kelas &amp; Tarif Kamar</th>
                         <th class="px-4 py-3">Organisasi / Induk (partOf)</th>
                         <th class="px-4 py-3">Status Operasional (v2-0116)</th>
                         <th class="py-3 pl-4 text-right">Aksi</th>
@@ -125,6 +128,25 @@
                             </td>
                             <td class="px-4 py-3">
                                 <x-ui.badge variant="neutral">{{ $loc->physical_type->value }} — {{ $loc->physical_type->display() }}</x-ui.badge>
+                            </td>
+                            <td class="px-4 py-3 text-xs">
+                                @php($effectiveTariffId = $loc->effectiveRoomTariffId())
+                                @php($locTariff = $effectiveTariffId ? ($tariffMap[$effectiveTariffId] ?? null) : null)
+                                @if ($locTariff)
+                                    <div class="space-y-0.5">
+                                        <x-ui.badge :variant="$locTariff->careClass->badgeVariant()">{{ $locTariff->careClass->label() }}</x-ui.badge>
+                                        <p class="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-100">{{ $locTariff->formattedAmount() }} <span class="font-sans text-[10px] font-normal text-slate-400">/ malam</span></p>
+                                        @if ($loc->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD)
+                                            <p class="text-[10px] text-slate-400">Mengikuti ruang {{ $loc->parent?->code ?? 'induk' }}</p>
+                                        @endif
+                                    </div>
+                                @elseif ($loc->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::RO)
+                                    <span class="text-slate-400">Non-RI / Belum diatur</span>
+                                @elseif ($loc->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD)
+                                    <span class="text-slate-400">Ruang induk belum bertarif</span>
+                                @else
+                                    <span class="text-slate-300 dark:text-slate-600">—</span>
+                                @endif
                             </td>
                             <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                                 <p class="font-medium text-slate-800 dark:text-slate-200">{{ $loc->organization?->name ?? '-' }}</p>
@@ -180,7 +202,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-6 text-center text-xs text-slate-500">Belum ada data lokasi/bed. Klik "+ Tambah Lokasi / Bed" untuk mulai membangun hirarki gedung hingga bed.</td>
+                            <td colspan="6" class="py-6 text-center text-xs text-slate-500">Belum ada data lokasi/bed. Klik "+ Tambah Lokasi / Bed" untuk mulai membangun hirarki gedung hingga bed.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -241,6 +263,24 @@
                         @endforeach
                     </select>
                 </div>
+            </div>
+
+            <div x-show="form.physical_type === 'ro'" x-cloak class="rounded-xl border border-sky-200 bg-sky-50/60 p-3 dark:border-cyan-500/30 dark:bg-cyan-500/10">
+                <div class="flex items-center justify-between gap-2">
+                    <label class="block text-xs font-semibold text-sky-900 dark:text-cyan-200">Tarif Kamar Rawat Inap (1 Tarif per Ruangan)</label>
+                    <a href="{{ route('admin.billing.inpatient_tariffs.index') }}" class="text-[11px] font-medium text-sky-600 hover:underline dark:text-cyan-400">Kelola Master Tarif →</a>
+                </div>
+                <select name="room_tariff_id" x-model="form.room_tariff_id" :disabled="form.physical_type !== 'ro'" class="mt-1.5 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                    <option value="">-- Non-Rawat Inap / Belum Ditetapkan --</option>
+                    @foreach ($roomTariffs as $rt)
+                        <option value="{{ $rt->id }}">{{ $rt->displayLabel() }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-[11px] text-sky-800/80 dark:text-cyan-200/80">Setiap ruangan hanya memiliki satu tarif. Seluruh bed di dalam ruangan ini otomatis mengikuti tarif ini.</p>
+            </div>
+
+            <div x-show="form.physical_type === 'bd'" x-cloak class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                Harga <strong>Bed (bd)</strong> otomatis mengikuti tarif <strong>Ruangan / Kamar (ro)</strong> induk (<code>partOf</code>) dan tidak diatur terpisah.
             </div>
 
             <div class="grid grid-cols-2 gap-3">

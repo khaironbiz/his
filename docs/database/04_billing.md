@@ -12,7 +12,7 @@
 | Tabel | Kolom Kunci, Constraint & Catatan Teknis | Fungsi |
 | :--- | :--- | :--- |
 | `billing.tariff_categories` | `id UUID PK`, `tenant_id`, `code`, `name` | Kelompok tarif (Akomodasi, Visite, Tindakan Medis, Penunjang, Farmasi, BHP) |
-| `billing.tariffs` | `id UUID PK`, `tenant_id`, `tariff_category_id FK`, `payer_plan_id FK -> master.payer_plans`, `care_class`, `amount`, `effective_from`, `effective_to` | Master tarif layanan per kelas perawatan & penjamin |
+| `billing.tariffs` | `id UUID PK`, `tenant_id`, `tariff_category_id FK`, `payer_plan_id FK -> master.payer_plans`, `code` (`UNIQUE (tenant_id, code)`), `care_class` (`kelas_3\|kelas_2\|kelas_1\|vip_b\|vip_a\|vvip\|president_suite`), `amount`, `effective_from`, `effective_to`, `is_active` | Master tarif layanan & tarif kamar rawat inap per kelas perawatan & penjamin |
 | `billing.tariff_components` | `id UUID PK`, `tenant_id`, `tariff_id FK`, `component_type` (Jasa Sarana / Jasa Pelayanan / BHP), `amount` | Pecahan komponen tarif untuk distribusi jasa medis & akuntansi |
 | `billing.charge_items` | `id UUID PK`, `tenant_id`, `encounter_id FK -> clinical.encounters`, `tariff_id FK`, `source_module`, `source_id`, `qty`, `unit_price`, `total_amount` | Transaksi tagihan granular dari Domain Events (tindakan, dispense farmasi, kamar, lab/rad) |
 | `billing.invoices` | `id UUID PK`, `tenant_id`, `encounter_id FK`, `patient_id FK`, `payer_id FK -> master.payers`, `invoice_number`, `subtotal`, `discount`, `tax`, `total`, `status`; **`UNIQUE (tenant_id, invoice_number)`** | Faktur tagihan pasien / penjamin |

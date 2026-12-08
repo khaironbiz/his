@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Master\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Billing\Contracts\InpatientRoomTariffReaderInterface;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
 use App\Modules\Master\Http\Requests\StoreLocationRequest;
@@ -21,6 +22,7 @@ final class LocationController extends Controller
 {
     public function __construct(
         private readonly LocationService $locationService,
+        private readonly InpatientRoomTariffReaderInterface $roomTariffReader,
     ) {}
 
     public function index(Request $request): View
@@ -36,12 +38,21 @@ final class LocationController extends Controller
             ->orderBy('code')
             ->get();
 
+        $tariffIds = $locations
+            ->map(static fn (Location $loc): ?string => $loc->effectiveRoomTariffId())
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         return view('master::admin.locations.index', [
             'locations' => $locations,
             'allLocations' => Location::query()->orderBy('code')->get(),
             'organizations' => Organization::query()->orderBy('name')->get(),
             'physicalTypes' => FhirLocationPhysicalType::cases(),
             'operationalStatuses' => FhirLocationOperationalStatus::cases(),
+            'roomTariffs' => $this->roomTariffReader->listActiveRoomTariffs(),
+            'tariffMap' => $this->roomTariffReader->findRoomTariffsByIds($tariffIds),
             'typeFilter' => $typeFilter,
             'orgFilter' => $orgFilter,
         ]);
@@ -81,6 +92,18 @@ final class LocationController extends Controller
             FhirLocationPhysicalType::AREA => FhirLocationPhysicalType::RO,
         };
 
+        $effectiveRoom = $location->effectiveRoomLocation();
+        $effectiveTariff = $effectiveRoom?->room_tariff_id !== null
+            ? $this->roomTariffReader->findRoomTariff($effectiveRoom->room_tariff_id)
+            : null;
+
+        $childTariffIds = collect([$location->room_tariff_id, $effectiveRoom?->room_tariff_id])
+            ->merge($location->children->map(static fn (Location $child): ?string => $child->room_tariff_id))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         return view('master::admin.locations.show', [
             'location' => $location,
             'ancestors' => $ancestors,
@@ -89,6 +112,10 @@ final class LocationController extends Controller
             'physicalTypes' => FhirLocationPhysicalType::cases(),
             'operationalStatuses' => FhirLocationOperationalStatus::cases(),
             'suggestedChildType' => $suggestedChildType,
+            'roomTariffs' => $this->roomTariffReader->listActiveRoomTariffs(),
+            'effectiveRoom' => $effectiveRoom,
+            'effectiveTariff' => $effectiveTariff,
+            'tariffMap' => $this->roomTariffReader->findRoomTariffsByIds($childTariffIds),
         ]);
     }
 

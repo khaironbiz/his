@@ -4,7 +4,7 @@
 @section('page_title', 'Lokasi & Bed Unit Kelolaan')
 
 @section('content')
-<div x-data="{ createOpen: false }" class="w-full space-y-5">
+<div x-data="{ createOpen: false, createPhysicalType: 'ro' }" class="w-full space-y-5">
     @if (session('status'))
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
             {{ session('status') }}
@@ -25,6 +25,7 @@
                         <th class="py-3 pr-4">Kode &amp; Nama Lokasi</th>
                         <th class="px-4 py-3">Organisasi</th>
                         <th class="px-4 py-3">Tipe Fisik</th>
+                        <th class="px-4 py-3">Kelas &amp; Tarif Kamar</th>
                         <th class="px-4 py-3">Status Operasional</th>
                         <th class="py-3 pl-4 text-right">Ubah Status</th>
                     </tr>
@@ -38,6 +39,19 @@
                             </td>
                             <td class="px-4 py-3 text-xs">{{ $loc->organization?->name ?? '-' }}</td>
                             <td class="px-4 py-3"><x-ui.badge variant="primary">{{ $loc->physical_type->display() }}</x-ui.badge></td>
+                            <td class="px-4 py-3 text-xs">
+                                @php($effectiveTariffId = $loc->effectiveRoomTariffId())
+                                @php($locTariff = $effectiveTariffId ? ($tariffMap[$effectiveTariffId] ?? null) : null)
+                                @if ($locTariff)
+                                    <x-ui.badge :variant="$locTariff->careClass->badgeVariant()">{{ $locTariff->careClass->label() }}</x-ui.badge>
+                                    <p class="mt-0.5 font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-100">{{ $locTariff->formattedAmount() }}</p>
+                                    @if ($loc->physical_type === \App\Modules\Master\Domain\Enums\FhirLocationPhysicalType::BD)
+                                        <p class="text-[10px] text-slate-400">Mengikuti ruang {{ $loc->parent?->code ?? 'induk' }}</p>
+                                    @endif
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
+                            </td>
                             <td class="px-4 py-3"><x-ui.badge variant="verified">{{ $loc->operational_status->display() }}</x-ui.badge></td>
                             <td class="py-3 pl-4 text-right">
                                 <form method="POST" action="{{ route('org_manager.locations.update-status', $loc) }}" class="inline-flex items-center gap-1.5">
@@ -54,7 +68,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-6 text-center text-xs text-slate-400">Belum ada lokasi/bed dalam cakupan pengelolaan lokasi Anda.</td>
+                            <td colspan="6" class="py-6 text-center text-xs text-slate-400">Belum ada lokasi/bed dalam cakupan pengelolaan lokasi Anda.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -81,7 +95,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Tipe Fisik</label>
-                        <select name="physical_type" required class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                        <select name="physical_type" x-model="createPhysicalType" required class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
                             @foreach ($physicalTypes as $pt)
                                 <option value="{{ $pt->value }}">{{ $pt->value }} — {{ $pt->display() }}</option>
                             @endforeach
@@ -91,6 +105,18 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Nama Lokasi / Bed</label>
                     <input name="name" required placeholder="Kamar Melati 101 - Bed A" class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                </div>
+                <div x-show="createPhysicalType === 'ro'" x-cloak>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Tarif Kamar Rawat Inap (1 Tarif per Ruangan)</label>
+                    <select name="room_tariff_id" :disabled="createPhysicalType !== 'ro'" class="mt-1 block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
+                        <option value="">-- Non-Rawat Inap / Belum Ditetapkan --</option>
+                        @foreach ($roomTariffs as $rt)
+                            <option value="{{ $rt->id }}">{{ $rt->displayLabel() }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div x-show="createPhysicalType === 'bd'" x-cloak class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                    Harga Bed otomatis mengikuti tarif ruangan induknya.
                 </div>
                 <input type="hidden" name="mode" value="instance">
                 <input type="hidden" name="fhir_status" value="active">

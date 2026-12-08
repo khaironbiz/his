@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Master\Http\Requests;
 
+use App\Modules\Billing\Models\Tariff;
 use App\Modules\Master\Domain\DTOs\SaveLocationDto;
 use App\Modules\Master\Domain\Enums\FhirLocationOperationalStatus;
 use App\Modules\Master\Domain\Enums\FhirLocationPhysicalType;
@@ -32,6 +33,7 @@ final class StoreLocationRequest extends FormRequest
         return [
             'organization_id' => ['nullable', 'uuid', Rule::exists(Organization::class, 'id')->where('tenant_id', $tenantId)],
             'parent_id' => ['nullable', 'uuid', Rule::exists(Location::class, 'id')->where('tenant_id', $tenantId)],
+            'room_tariff_id' => ['nullable', 'uuid', Rule::exists(Tariff::class, 'id')->where('tenant_id', $tenantId)],
             'code' => [
                 'required',
                 'string',
@@ -77,6 +79,7 @@ final class StoreLocationRequest extends FormRequest
             altitude: isset($v['altitude']) ? (float) $v['altitude'] : null,
             phone: $v['phone'] ?? null,
             email: $v['email'] ?? null,
+            roomTariffId: isset($v['room_tariff_id']) && $v['room_tariff_id'] !== '' ? (string) $v['room_tariff_id'] : null,
         );
     }
 }

@@ -193,8 +193,10 @@
                     <select name="location_id" required class="block min-h-[42px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-700 dark:bg-slate-950/60 dark:text-white">
                         <option value="">— Pilih Bed Rawat Inap (Unoccupied) —</option>
                         @foreach ($availableBeds as $bed)
+                            @php($bedTariffId = $bed->effectiveRoomTariffId())
+                            @php($bedTariff = $bedTariffId ? ($bedTariffMap[$bedTariffId] ?? null) : null)
                             <option value="{{ $bed->id }}" @selected(old('location_id') === $bed->id)>
-                                {{ $bed->parent?->parent?->name ? $bed->parent->parent->name.' / ' : '' }}{{ $bed->parent?->name ? $bed->parent->name.' / ' : '' }}{{ $bed->name }} ({{ $bed->code }})
+                                {{ $bed->parent?->parent?->name ? $bed->parent->parent->name.' / ' : '' }}{{ $bed->parent?->name ? $bed->parent->name.' / ' : '' }}{{ $bed->name }} ({{ $bed->code }})@if ($bedTariff) — [{{ $bedTariff->careClass->label() }} • {{ $bedTariff->formattedAmount() }}/malam]@endif
                             </option>
                         @endforeach
                     </select>
